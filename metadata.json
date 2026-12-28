@@ -1,0 +1,6 @@
+{
+  "name": "ဆီပုံးစာရင်း စီမံခန့်ခွဲမှုစနစ်",
+  "description": "ဓာတ်ဆီနှင့် ဒီဇယ် ပီပါ/ပုံး လက်ကျန်၊ အဝင်အထွက်နှင့် ပြောင်းထည့်မှုများကို တိကျစွာ စီမံခန့်ခွဲနိုင်သော စနစ်",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
