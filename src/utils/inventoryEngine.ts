@@ -172,7 +172,7 @@ export function getTotalEquivalentCans(balance: FuelBalance): number {
   );
 }
 
-export function getTotalBarrelCans(balance: FuelBalance): number {
+function getTotalBarrelCans(balance: FuelBalance): number {
   return roundHalf(balance.fullBarrels * BARREL_TO_CAN + balance.openBarrelRemaining);
 }
 
@@ -182,14 +182,6 @@ export function getTodayDateString(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-export function getCurrentMonthString(): string {
-  return getTodayDateString().slice(0, 7);
-}
-
-export function getCurrentYearString(): string {
-  return getTodayDateString().slice(0, 4);
 }
 
 export function formatDisplayDate(dateStr: string): string {
@@ -399,81 +391,4 @@ export function previewTransfer(
     quantity: cans,
     date: getTodayDateString(),
   });
-}
-
-export interface PeriodFlowSummary {
-  petrol: {
-    inBarrels: number;
-    inCans: number;
-    inTotalCans: number;
-    outBarrels: number;
-    outCans: number;
-    outTotalCans: number;
-    transferCans: number;
-  };
-  diesel: {
-    inBarrels: number;
-    inCans: number;
-    inTotalCans: number;
-    outBarrels: number;
-    outCans: number;
-    outTotalCans: number;
-    transferCans: number;
-  };
-}
-
-export function summarizeTransactions(transactions: Transaction[]): PeriodFlowSummary {
-  const summary: PeriodFlowSummary = {
-    petrol: {
-      inBarrels: 0,
-      inCans: 0,
-      inTotalCans: 0,
-      outBarrels: 0,
-      outCans: 0,
-      outTotalCans: 0,
-      transferCans: 0,
-    },
-    diesel: {
-      inBarrels: 0,
-      inCans: 0,
-      inTotalCans: 0,
-      outBarrels: 0,
-      outCans: 0,
-      outTotalCans: 0,
-      transferCans: 0,
-    },
-  };
-
-  for (const tx of transactions) {
-    const bucket = summary[tx.fuelType];
-    if (tx.type === 'incoming') {
-      if (tx.unit === 'barrel') {
-        bucket.inBarrels += tx.quantity;
-        bucket.inTotalCans = roundHalf(bucket.inTotalCans + tx.quantity * BARREL_TO_CAN);
-      } else {
-        bucket.inCans = roundHalf(bucket.inCans + tx.quantity);
-        bucket.inTotalCans = roundHalf(bucket.inTotalCans + tx.quantity);
-      }
-    } else if (tx.type === 'outgoing') {
-      if (tx.unit === 'full_barrel') {
-        bucket.outBarrels += tx.quantity;
-        bucket.outTotalCans = roundHalf(bucket.outTotalCans + tx.quantity * BARREL_TO_CAN);
-      } else {
-        bucket.outCans = roundHalf(bucket.outCans + tx.quantity);
-        bucket.outTotalCans = roundHalf(bucket.outTotalCans + tx.quantity);
-      }
-    } else if (tx.type === 'transfer') {
-      bucket.transferCans = roundHalf(bucket.transferCans + tx.quantity);
-    }
-  }
-
-  return summary;
-}
-
-export function formatBarrelAndCanText(barrels: number, cans: number): string {
-  const parts: string[] = [];
-  if (barrels > 0) parts.push(`${barrels} ပီပါ`);
-  if (cans > 0) parts.push(`${formatQuantityNumber(cans)} ပုံး`);
-  if (parts.length === 0) return '0 ပုံး';
-  return parts.join(' ၊ ');
 }

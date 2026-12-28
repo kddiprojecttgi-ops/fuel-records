@@ -3,10 +3,7 @@ import {
   ArrowDownCircle,
   ArrowLeftRight,
   ArrowUpCircle,
-  BarChart3,
-  ClipboardList,
   LayoutDashboard,
-  Package,
   Settings,
   X,
 } from 'lucide-react';
@@ -26,9 +23,6 @@ const MENU_ITEMS: { id: PageId; label: string; icon: React.ComponentType<{ class
   { id: 'incoming', label: 'ဆီအဝင်စာရင်း', icon: ArrowDownCircle },
   { id: 'outgoing', label: 'ဆီအထွက်စာရင်း', icon: ArrowUpCircle },
   { id: 'transfer', label: 'ပီပါမှ ပုံးပြောင်းထည့်ခြင်း', icon: ArrowLeftRight },
-  { id: 'balance', label: 'လက်ကျန်စာရင်း', icon: Package },
-  { id: 'history', label: 'စာရင်းမှတ်တမ်း', icon: ClipboardList },
-  { id: 'reports', label: 'အစီရင်ခံစာ', icon: BarChart3 },
   { id: 'settings', label: 'သတ်မှတ်ချက်များ', icon: Settings },
 ];
 

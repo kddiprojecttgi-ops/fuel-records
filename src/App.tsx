@@ -27,15 +27,6 @@ const OutgoingPage = lazy(() =>
 const TransferPage = lazy(() =>
   import('./components/TransferPage.tsx').then((m) => ({ default: m.TransferPage }))
 );
-const BalancePage = lazy(() =>
-  import('./components/BalancePage.tsx').then((m) => ({ default: m.BalancePage }))
-);
-const HistoryPage = lazy(() =>
-  import('./components/HistoryPage.tsx').then((m) => ({ default: m.HistoryPage }))
-);
-const ReportsPage = lazy(() =>
-  import('./components/ReportsPage.tsx').then((m) => ({ default: m.ReportsPage }))
-);
 const SettingsPage = lazy(() =>
   import('./components/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage }))
 );
@@ -45,9 +36,6 @@ const PAGE_TITLES: Record<PageId, string> = {
   incoming: 'ဆီအဝင်စာရင်း',
   outgoing: 'ဆီအထွက်စာရင်း',
   transfer: 'ပီပါမှ ပုံးပြောင်းထည့်ခြင်း',
-  balance: 'လက်ကျန်စာရင်း',
-  history: 'စာရင်းမှတ်တမ်း',
-  reports: 'အစီရင်ခံစာ',
   settings: 'သတ်မှတ်ချက်များ',
 };
 
@@ -230,44 +218,6 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
       return commitLocalTransactions([...stateRef.current.transactions, newTx]);
-    },
-    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
-  );
-
-  const handleUpdateTransaction = useCallback(
-    async (updatedTx: Transaction): Promise<{ ok: boolean; error?: string }> => {
-      if (isCloudConnected) {
-        return sendLedgerRequest(
-          `/api/transactions/${encodeURIComponent(updatedTx.id)}`,
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(updatedTx),
-          },
-          'ပြင်ဆင်မှု မအောင်မြင်ပါ။'
-        );
-      }
-
-      const nextList = stateRef.current.transactions.map((t) =>
-        t.id === updatedTx.id ? updatedTx : t
-      );
-      return commitLocalTransactions(nextList);
-    },
-    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
-  );
-
-  const handleDeleteTransaction = useCallback(
-    async (id: string): Promise<{ ok: boolean; error?: string }> => {
-      if (isCloudConnected) {
-        return sendLedgerRequest(
-          `/api/transactions/${encodeURIComponent(id)}`,
-          { method: 'DELETE' },
-          'ဖျက်သိမ်း၍ မရနိုင်ပါ။'
-        );
-      }
-
-      const nextList = stateRef.current.transactions.filter((t) => t.id !== id);
-      return commitLocalTransactions(nextList);
     },
     [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
@@ -530,27 +480,6 @@ export default function App() {
                   balances={state.balances}
                   transactions={state.transactions}
                   onAddTransaction={handleAddTransaction}
-                />
-              )}
-              {activePage === 'balance' && (
-                <BalancePage
-                  balances={state.balances}
-                  settings={state.settings}
-                  onNavigate={setActivePage}
-                />
-              )}
-              {activePage === 'history' && (
-                <HistoryPage
-                  transactions={state.transactions}
-                  onUpdateTransaction={handleUpdateTransaction}
-                  onDeleteTransaction={handleDeleteTransaction}
-                />
-              )}
-              {activePage === 'reports' && (
-                <ReportsPage
-                  balances={state.balances}
-                  transactions={state.transactions}
-                  settings={state.settings}
                 />
               )}
               {activePage === 'settings' && (

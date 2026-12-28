@@ -21,12 +21,4 @@
   .no-print {
     display: none !important;
   }
-
-  .print-container {
-    padding: 0 !important;
-    margin: 0 !important;
-    max-width: 100% !important;
-    box-shadow: none !important;
-    border: none !important;
-  }
 }

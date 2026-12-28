@@ -52,7 +52,4 @@ export type PageId =
   | 'incoming'
   | 'outgoing'
   | 'transfer'
-  | 'balance'
-  | 'history'
-  | 'reports'
   | 'settings';
