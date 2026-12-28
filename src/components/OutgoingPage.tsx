@@ -137,9 +137,6 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">ဆီအထွက်စာရင်း သွင်းရန်</h2>
-              <p className="text-xs text-slate-500">
-                သုံးစွဲသောဆီကို မှတ်တမ်းတင်ပါ (လက်ကျန်ထက် ပိုသုံးခွင့်မပြုပါ)
-              </p>
             </div>
           </div>
 
@@ -199,7 +196,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
 
             <div>
               <span className="block text-sm font-semibold text-slate-700">
-                ထုတ်ယူမည့် ပီပါ / ပုံး အမျိုးအစား
+                ထုတ်ယူမည့်ဆီ
               </span>
               <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <button
@@ -269,10 +266,14 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                 {allowsHalfCan && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {[
-                      { value: '0.5', label: '0.5 ပုံး (တစ်ဝက်)' },
-                      { value: '1', label: '1 ပုံး' },
-                      { value: '1.5', label: '1.5 ပုံး' },
-                      { value: '2', label: '2 ပုံး' },
+                      { value: '0.5', label: '0.5' },
+                      { value: '1', label: ' 1 ' },
+                      { value: '1.5', label: '1.5' },
+                      { value: '2', label: ' 2 ' },
+										  { value: '2.5', label: '2.5' },
+                      { value: '3', label: ' 3 ' },
+										  { value: '3.5', label: '3.5' },
+                      { value: '4', label: ' 4 ' },
                     ].map((preset) => (
                       <button
                         key={preset.value}
@@ -293,14 +294,14 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
 
               <div>
                 <label htmlFor="out-party" className="block text-sm font-semibold text-slate-700">
-                  သုံးစွဲသူ / ဌာန
+                  သုံးစွဲသူ
                 </label>
                 <input
                   id="out-party"
                   type="text"
                   value={party}
                   onChange={(e) => setParty(e.target.value)}
-                  placeholder="ဥပမာ - ယာဉ်မောင်းဌာန / မီးစက်ဌာန"
+                  placeholder="ကားနံပါတ်"
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 />
@@ -309,14 +310,14 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
 
             <div>
               <label htmlFor="out-note" className="block text-sm font-semibold text-slate-700">
-                မှတ်ချက် (မထည့်လည်းရသည်)
+                မှတ်ချက်
               </label>
               <textarea
                 id="out-note"
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="လိုအပ်သော မှတ်ချက်များ ထည့်သွင်းနိုင်ပါသည်"
+                placeholder="မထည့်လည်းရသည်"
                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
@@ -331,84 +332,6 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
             </button>
           </div>
         </form>
-
-        {/* Live Balance & Stock Check */}
-        <div className="space-y-5 lg:col-span-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-            <h3 className="text-base font-bold text-slate-900">
-              {getFuelLabel(fuelType)} လက်ကျန်စစ်ဆေးချက်
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              သိမ်းဆည်းပြီးနောက် ကျန်ရှိမည့် ပမာဏကို ကြိုတင်စစ်ဆေးနိုင်ပါသည်
-            </p>
-
-            <div className="mt-5 space-y-4">
-              <BalanceSnapshotBox title="လက်ရှိလက်ကျန်" balance={currentBalance} tone="neutral" />
-
-              {preview && preview.ok && (
-                <BalanceSnapshotBox
-                  title="ထုတ်ယူပြီးနောက် ကျန်ရှိမည့်လက်ကျန်"
-                  balance={preview.balance}
-                  tone="orange"
-                />
-              )}
-
-              {preview && !preview.ok && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-                  <span>{preview.error}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Outgoing Table */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h3 className="text-base font-bold text-slate-900">မကြာသေးမီက ဆီအထွက်စာရင်းများ</h3>
-        </div>
-        {recentOutgoing.length === 0 ? (
-          <div className="px-5 py-8 text-center text-sm text-slate-500">
-            ဆီအထွက်မှတ်တမ်း မရှိသေးပါ။
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="px-5 py-3">ရက်စွဲ</th>
-                  <th className="px-5 py-3">ဆီအမျိုးအစား</th>
-                  <th className="px-5 py-3">ထုတ်ယူသည့်ပုံစံ</th>
-                  <th className="px-5 py-3 text-right">အရေအတွက်</th>
-                  <th className="px-5 py-3">သုံးစွဲသူ / ဌာန</th>
-                  <th className="px-5 py-3">မှတ်ချက်</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recentOutgoing.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50">
-                    <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-slate-700">
-                      {formatDisplayDate(tx.date)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 font-semibold text-slate-900">
-                      {getFuelLabel(tx.fuelType)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 font-medium text-red-700">
-                      {getUnitLabel('outgoing', tx.unit)}
-                    </td>
-                    <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-right font-bold text-red-700">
-                      -{formatQuantityNumber(tx.quantity)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
-                    <td className="px-5 py-3.5 text-slate-500">{tx.note || '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );
