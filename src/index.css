@@ -10,6 +10,45 @@
     font-family: "JetBrains Mono", "Plus Jakarta Sans", "Noto Sans Myanmar", monospace;
     font-variant-numeric: tabular-nums;
   }
+
+  input[type="date"] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  input[type="date"]::-webkit-datetime-edit {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    line-height: 1.25rem;
+  }
+
+  input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+    margin: 0;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    flex-shrink: 0;
+    margin: 0 0 0 0.5rem;
+    padding: 0;
+    cursor: pointer;
+  }
 }
 
 @media print {

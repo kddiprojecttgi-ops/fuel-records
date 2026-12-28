@@ -222,6 +222,44 @@ export default function App() {
     [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
 
+  const handleUpdateTransaction = useCallback(
+    async (updatedTx: Transaction): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        return sendLedgerRequest(
+          `/api/transactions/${encodeURIComponent(updatedTx.id)}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedTx),
+          },
+          'ပြင်ဆင်မှု မအောင်မြင်ပါ။'
+        );
+      }
+
+      const nextList = stateRef.current.transactions.map((t) =>
+        t.id === updatedTx.id ? updatedTx : t
+      );
+      return commitLocalTransactions(nextList);
+    },
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
+  );
+
+  const handleDeleteTransaction = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        return sendLedgerRequest(
+          `/api/transactions/${encodeURIComponent(id)}`,
+          { method: 'DELETE' },
+          'ဖျက်သိမ်း၍ မရနိုင်ပါ။'
+        );
+      }
+
+      const nextList = stateRef.current.transactions.filter((t) => t.id !== id);
+      return commitLocalTransactions(nextList);
+    },
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
+  );
+
   const handleUpdateSettings = useCallback(
     async (settings: AppSettings): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
@@ -456,6 +494,8 @@ export default function App() {
               settings={state.settings}
               onNavigate={setActivePage}
               onLoadSampleData={() => void handleLoadSampleData()}
+              onUpdateTransaction={handleUpdateTransaction}
+              onDeleteTransaction={handleDeleteTransaction}
             />
           )}
 

@@ -110,8 +110,11 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
 
           <div className="mt-5 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="in-date" className="block text-sm font-semibold text-slate-700">
+              <div className="min-w-0">
+                <label
+                  htmlFor="in-date"
+                  className="block text-sm font-semibold leading-5 text-slate-700"
+                >
                   ရက်စွဲ
                 </label>
                 <input
@@ -119,20 +122,22 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="font-mono-num mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="font-mono-num mt-1.5 flex h-[44px] w-full min-w-0 max-w-full items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-left text-sm leading-5 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 />
               </div>
 
-              <div>
-                <span className="block text-sm font-semibold text-slate-700">ဆီအမျိုးအစား</span>
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold leading-5 text-slate-700">
+                  ဆီအမျိုးအစား
+                </span>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
                   {(['petrol', 'diesel'] as FuelType[]).map((ft) => (
                     <button
                       key={ft}
                       type="button"
                       onClick={() => setFuelType(ft)}
-                      className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                      className={`h-[44px] rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
                         fuelType === ft
                           ? 'border-blue-600 bg-blue-600 text-white'
                           : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
