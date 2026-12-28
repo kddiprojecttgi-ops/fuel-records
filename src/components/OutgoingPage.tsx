@@ -14,7 +14,9 @@ import {
 interface OutgoingPageProps {
   balances: AllBalances;
   transactions: Transaction[];
-  onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => { ok: boolean; error?: string };
+  onAddTransaction: (
+    tx: Omit<Transaction, 'id' | 'createdAt'>
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const OutgoingPage: React.FC<OutgoingPageProps> = ({
@@ -27,8 +29,8 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
   const [unit, setUnit] = useState<OutgoingUnit>('loose_can');
   const [quantityStr, setQuantityStr] = useState('1');
   const [party, setParty] = useState('');
-  const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -52,8 +54,9 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
     transactions.filter((t) => t.type === 'outgoing')
   ).slice(0, 8);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFeedback(null);
 
     if (!date) {
@@ -68,31 +71,31 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
       setFeedback({ type: 'error', message: 'သုံးစွဲသူ / ဌာန အမည် ထည့်သွင်းပေးပါ။' });
       return;
     }
-    if (!reason.trim()) {
-      setFeedback({ type: 'error', message: 'အသုံးပြုရသည့်အကြောင်းရင်း ထည့်သွင်းပေးပါ။' });
-      return;
-    }
 
-    const res = onAddTransaction({
-      type: 'outgoing',
-      date,
-      fuelType,
-      unit,
-      quantity: qty,
-      party: party.trim(),
-      reason: reason.trim(),
-      note: note.trim(),
-    });
-
-    if (res.ok) {
-      setFeedback({
-        type: 'success',
-        message: `${getFuelLabel(fuelType)} ${qty} (${getUnitLabel('outgoing', unit)}) ဆီအထွက်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
+    setSubmitting(true);
+    try {
+      const res = await onAddTransaction({
+        type: 'outgoing',
+        date,
+        fuelType,
+        unit,
+        quantity: qty,
+        party: party.trim(),
+        note: note.trim(),
       });
-      setQuantityStr('1');
-      setNote('');
-    } else {
-      setFeedback({ type: 'error', message: res.error || 'လက်ကျန် မလုံလောက်ပါ။' });
+
+      if (res.ok) {
+        setFeedback({
+          type: 'success',
+          message: `${getFuelLabel(fuelType)} ${qty} (${getUnitLabel('outgoing', unit)}) ဆီအထွက်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
+        });
+        setQuantityStr('1');
+        setNote('');
+      } else {
+        setFeedback({ type: 'error', message: res.error || 'လက်ကျန် မလုံလောက်ပါ။' });
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -255,21 +258,6 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="out-reason" className="block text-sm font-semibold text-slate-700">
-                အသုံးပြုရသည့်အကြောင်းရင်း
-              </label>
-              <input
-                id="out-reason"
-                type="text"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="ဥပမာ - ကုန်တင်ယာဉ် ခရီးစဉ်သုံး / မီးစက်မောင်းနှင်ရန်"
-                className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                required
-              />
-            </div>
-
-            <div>
               <label htmlFor="out-note" className="block text-sm font-semibold text-slate-700">
                 မှတ်ချက် (မထည့်လည်းရသည်)
               </label>
@@ -387,7 +375,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                   <th className="px-5 py-3">ထုတ်ယူသည့်ပုံစံ</th>
                   <th className="px-5 py-3 text-right">အရေအတွက်</th>
                   <th className="px-5 py-3">သုံးစွဲသူ / ဌာန</th>
-                  <th className="px-5 py-3">အကြောင်းရင်း</th>
+                  <th className="px-5 py-3">မှတ်ချက်</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -406,7 +394,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                       -{tx.quantity}
                     </td>
                     <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{tx.reason || '-'}</td>
+                    <td className="px-5 py-3.5 text-slate-500">{tx.note || '-'}</td>
                   </tr>
                 ))}
               </tbody>

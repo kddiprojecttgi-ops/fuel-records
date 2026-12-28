@@ -299,7 +299,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       </td>
                       <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
                       <td className="max-w-xs truncate px-5 py-3.5 text-slate-500">
-                        {tx.note || tx.reason || '-'}
+                        {tx.note || '-'}
                       </td>
                     </tr>
                   );

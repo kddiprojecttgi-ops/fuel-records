@@ -100,7 +100,6 @@ export function createSampleTransactions(): Transaction[] {
       unit: 'barrel',
       quantity: 3,
       party: 'ရန်ကုန်ပင်မဆီဖြန့်ဖြူးရေး',
-      reason: '',
       note: 'ကနဦး ဓာတ်ဆီပီပါအဝင်',
     },
     {
@@ -112,7 +111,6 @@ export function createSampleTransactions(): Transaction[] {
       unit: 'barrel',
       quantity: 4,
       party: 'မန္တလေးဆီသိုလှောင်ရုံ',
-      reason: '',
       note: 'ဒီဇယ်ပီပါ ၄ လုံး ရောက်ရှိ',
     },
     {
@@ -124,7 +122,6 @@ export function createSampleTransactions(): Transaction[] {
       unit: 'can',
       quantity: 3,
       party: '',
-      reason: '',
       note: 'ပီပါမှ ပုံးသီးသန့်သို့ ၃ ပုံး ခွဲထည့်',
     },
     {
@@ -136,7 +133,6 @@ export function createSampleTransactions(): Transaction[] {
       unit: 'loose_can',
       quantity: 1,
       party: 'ယာဉ်မောင်းဌာန',
-      reason: 'ကုန်တင်ယာဉ် ခရီးစဉ်သုံး',
       note: 'ပုံးသီးသန့်မှ ထုတ်ယူ',
     },
     {
@@ -148,7 +144,6 @@ export function createSampleTransactions(): Transaction[] {
       unit: 'open_barrel',
       quantity: 2,
       party: 'မီးစက်ဌာန',
-      reason: 'မီးစက်မောင်းနှင်ရန်',
       note: 'ပီပါဖွင့်ပြီး ၂ ပုံး ထုတ်ပေး',
     },
   ];

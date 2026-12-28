@@ -66,7 +66,6 @@ export function downloadTransactionsCsv(
     'အမျိုးအစား / ယူနစ်',
     'အရေအတွက်',
     'ပို့ဆောင်သူ / သုံးစွဲသူ',
-    'အကြောင်းရင်း',
     'မှတ်ချက်',
   ];
   rows.push(headers.map(escapeCsvCell).join(','));
@@ -80,7 +79,6 @@ export function downloadTransactionsCsv(
         getUnitLabel(tx.type, tx.unit),
         tx.quantity,
         tx.party || '-',
-        tx.reason || '-',
         tx.note || '-',
       ]
         .map(escapeCsvCell)

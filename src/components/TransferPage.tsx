@@ -14,7 +14,9 @@ import {
 interface TransferPageProps {
   balances: AllBalances;
   transactions: Transaction[];
-  onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => { ok: boolean; error?: string };
+  onAddTransaction: (
+    tx: Omit<Transaction, 'id' | 'createdAt'>
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const TransferPage: React.FC<TransferPageProps> = ({
@@ -26,6 +28,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({
   const [fuelType, setFuelType] = useState<FuelType>('petrol');
   const [cans, setCans] = useState<number>(1);
   const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -37,8 +40,9 @@ export const TransferPage: React.FC<TransferPageProps> = ({
     transactions.filter((t) => t.type === 'transfer')
   ).slice(0, 8);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFeedback(null);
 
     if (!date) {
@@ -46,25 +50,29 @@ export const TransferPage: React.FC<TransferPageProps> = ({
       return;
     }
 
-    const res = onAddTransaction({
-      type: 'transfer',
-      date,
-      fuelType,
-      unit: 'can',
-      quantity: cans,
-      party: '',
-      reason: '',
-      note: note.trim(),
-    });
-
-    if (res.ok) {
-      setFeedback({
-        type: 'success',
-        message: `${getFuelLabel(fuelType)} ပီပါမှ ပုံးသီးသန့်သို့ ${cans} ပုံး ပြောင်းထည့်ပြီးပါပြီ။`,
+    setSubmitting(true);
+    try {
+      const res = await onAddTransaction({
+        type: 'transfer',
+        date,
+        fuelType,
+        unit: 'can',
+        quantity: cans,
+        party: '',
+        note: note.trim(),
       });
-      setNote('');
-    } else {
-      setFeedback({ type: 'error', message: res.error || 'ပြောင်းထည့်ရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+
+      if (res.ok) {
+        setFeedback({
+          type: 'success',
+          message: `${getFuelLabel(fuelType)} ပီပါမှ ပုံးသီးသန့်သို့ ${cans} ပုံး ပြောင်းထည့်ပြီးပါပြီ။`,
+        });
+        setNote('');
+      } else {
+        setFeedback({ type: 'error', message: res.error || 'ပြောင်းထည့်ရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 

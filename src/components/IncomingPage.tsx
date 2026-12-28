@@ -13,7 +13,9 @@ import {
 interface IncomingPageProps {
   balances: AllBalances;
   transactions: Transaction[];
-  onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => { ok: boolean; error?: string };
+  onAddTransaction: (
+    tx: Omit<Transaction, 'id' | 'createdAt'>
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const IncomingPage: React.FC<IncomingPageProps> = ({
@@ -27,6 +29,7 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
   const [quantityStr, setQuantityStr] = useState('1');
   const [party, setParty] = useState('');
   const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -48,8 +51,9 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
     transactions.filter((t) => t.type === 'incoming')
   ).slice(0, 8);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setFeedback(null);
 
     if (!date) {
@@ -65,26 +69,30 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
       return;
     }
 
-    const res = onAddTransaction({
-      type: 'incoming',
-      date,
-      fuelType,
-      unit,
-      quantity: qty,
-      party: party.trim(),
-      reason: '',
-      note: note.trim(),
-    });
-
-    if (res.ok) {
-      setFeedback({
-        type: 'success',
-        message: `${getFuelLabel(fuelType)} ${qty} ${getUnitLabel('incoming', unit)} ဆီအဝင်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
+    setSubmitting(true);
+    try {
+      const res = await onAddTransaction({
+        type: 'incoming',
+        date,
+        fuelType,
+        unit,
+        quantity: qty,
+        party: party.trim(),
+        note: note.trim(),
       });
-      setQuantityStr('1');
-      setNote('');
-    } else {
-      setFeedback({ type: 'error', message: res.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+
+      if (res.ok) {
+        setFeedback({
+          type: 'success',
+          message: `${getFuelLabel(fuelType)} ${qty} ${getUnitLabel('incoming', unit)} ဆီအဝင်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
+        });
+        setQuantityStr('1');
+        setNote('');
+      } else {
+        setFeedback({ type: 'error', message: res.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 

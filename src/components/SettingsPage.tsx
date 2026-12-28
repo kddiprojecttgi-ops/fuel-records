@@ -1,26 +1,41 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
   Download,
+  RefreshCw,
   Save,
+  Server,
   Trash2,
   Upload,
 } from 'lucide-react';
+import schemaSql from '../../supabase/schema.sql?raw';
 import type { AppSettings, InventoryState, Transaction } from '../types/inventory.ts';
 import { BARREL_TO_CAN } from '../utils/inventoryEngine.ts';
 
+export interface CloudConnectionStatus {
+  loading: boolean;
+  configured: boolean;
+  schemaReady: boolean;
+}
+
 interface SettingsPageProps {
   state: InventoryState;
-  onUpdateSettings: (settings: AppSettings) => void;
-  onImportTransactions: (txs: Transaction[]) => { ok: boolean; error?: string };
-  onLoadSampleData: () => void;
-  onClearAllData: () => void;
+  cloudStatus: CloudConnectionStatus;
+  onRecheckCloud: () => Promise<void>;
+  onUpdateSettings: (settings: AppSettings) => Promise<void>;
+  onImportTransactions: (txs: Transaction[]) => Promise<{ ok: boolean; error?: string }>;
+  onLoadSampleData: () => Promise<void>;
+  onClearAllData: () => Promise<void>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   state,
+  cloudStatus,
+  onRecheckCloud,
   onUpdateSettings,
   onImportTransactions,
   onLoadSampleData,
@@ -34,17 +49,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     String(state.settings.lowStockAlertCans.diesel)
   );
   const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showSqlPreview, setShowSqlPreview] = useState(true);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isCloudConnected = cloudStatus.configured && cloudStatus.schemaReady;
 
-  const handleSaveSettings = (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     const pNum = Math.max(0, Math.floor(Number(petrolThreshold) || 0));
     const dNum = Math.max(0, Math.floor(Number(dieselThreshold) || 0));
-    onUpdateSettings({
+    await onUpdateSettings({
       depotName: depotName.trim() || 'ပင်မဆီဂိုဒေါင်',
       lowStockAlertCans: {
         petrol: pNum,
@@ -52,6 +71,41 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       },
     });
     setFeedback({ type: 'success', message: 'သတ်မှတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။' });
+  };
+
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(schemaSql);
+      setCopiedSql(true);
+      setTimeout(() => setCopiedSql(false), 2500);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Clipboard သို့ ကူးယူ၍ မရနိုင်ပါ။ SQL ဖိုင်ကို ဒေါင်းလုဒ်ဆွဲ၍ အသုံးပြုနိုင်ပါသည်။',
+      });
+    }
+  };
+
+  const handleCopyEnvName = async (varName: string) => {
+    try {
+      await navigator.clipboard.writeText(varName);
+      setCopiedKey(varName);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  const handleDownloadSql = () => {
+    const blob = new Blob([schemaSql], { type: 'text/sql;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'supabase-fuel-schema.sql';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleExportJson = () => {
@@ -85,10 +139,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         setFeedback({ type: 'error', message: 'ဖိုင်ပုံစံ မမှန်ကန်ပါ။' });
         return;
       }
-      const res = onImportTransactions(parsed.transactions);
+      const res = await onImportTransactions(parsed.transactions);
       if (res.ok) {
         if (parsed.settings?.depotName) {
-          onUpdateSettings(parsed.settings);
+          await onUpdateSettings(parsed.settings);
           setDepotName(parsed.settings.depotName);
         }
         setFeedback({
@@ -224,6 +278,162 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
+      {/* Supabase SQL Setup & Configuration */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
+              <Server className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Supabase SQL Setup &amp; Configuration
+              </h3>
+              <p className="text-xs text-slate-500">
+                Cloud Database ချိတ်ဆက်မှု အခြေအနေနှင့် Supabase SQL Editor တွင် ထည့်သွင်းရမည့် SQL ဖွဲ့စည်းပုံ
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void onRecheckCloud()}
+            disabled={cloudStatus.loading}
+            className="flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${cloudStatus.loading ? 'animate-spin' : ''}`} />
+            <span>ချိတ်ဆက်မှု ပြန်လည်စစ်ဆေးရန်</span>
+          </button>
+        </div>
+
+        {/* 2-Step Configuration Checklist */}
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-slate-900">
+                ၁။ AI Studio Secrets သတ်မှတ်ခြင်း
+              </span>
+              <span
+                className={`text-xs font-semibold ${
+                  cloudStatus.configured ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {cloudStatus.configured ? 'ချိတ်ဆက်ပြီး' : 'ထည့်သွင်းရန်လိုအပ်'}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              AI Studio ၏ <strong>Settings → Secrets</strong> ထဲတွင် အောက်ပါ Server-side Secret
+              အမည် ၂ ခုကို ထည့်သွင်းပေးပါ (Key များကို Frontend တွင် မသိမ်းဘဲ Server မှသာ လုံခြုံစွာ ဖတ်ရှုပါသည်)။
+            </p>
+            <div className="mt-3 space-y-2">
+              {['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'].map((envName) => (
+                <div
+                  key={envName}
+                  className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2"
+                >
+                  <code className="font-mono-num text-xs font-semibold text-slate-800">
+                    {envName}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyEnvName(envName)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800"
+                  >
+                    {copiedKey === envName ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>ကူးပြီး</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>ကူးယူရန်</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-slate-900">
+                ၂။ Supabase SQL Schema Run ခြင်း
+              </span>
+              <span
+                className={`text-xs font-semibold ${
+                  cloudStatus.schemaReady ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                {cloudStatus.schemaReady ? 'ဇယားများ အဆင်သင့်ဖြစ်ပြီး' : 'SQL Run ရန်လိုအပ်'}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              Supabase Dashboard ရှိ <strong>SQL Editor → New query</strong> ထဲသို့ အောက်ပါ SQL
+              ကုဒ်များကို ကူးထည့်ပြီး <strong>Run</strong> နှိပ်ပါ။
+            </p>
+            <ul className="mt-3 space-y-1.5 text-xs text-slate-700">
+              <li>• <code className="font-mono-num font-semibold">fuel_balances</code> — ဓာတ်ဆီ/ဒီဇယ် လက်ကျန် ၃ မျိုး</li>
+              <li>• <code className="font-mono-num font-semibold">fuel_transactions</code> — အဝင်/အထွက်/ပြောင်းထည့် မှတ်တမ်း</li>
+              <li>• <code className="font-mono-num font-semibold">app_settings</code> — ဂိုဒေါင်အမည်နှင့် သတိပေးချက်</li>
+              <li>• <code className="font-mono-num font-semibold">sync_fuel_ledger</code> — Database Transaction RPC</li>
+            </ul>
+          </div>
+        </div>
+
+        {/* SQL Script Block */}
+        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-900 text-slate-100 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <span className="font-mono-num text-xs font-semibold text-blue-300">
+                supabase/schema.sql
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSqlPreview((v) => !v)}
+                className="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-4"
+              >
+                {showSqlPreview ? 'SQL ခေါက်သိမ်းရန်' : 'SQL ကြည့်ရှုရန်'}
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadSql}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>.sql ဒေါင်းလုဒ်</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopySql()}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+              >
+                {copiedSql ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>SQL ကူးယူပြီးပါပြီ</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>SQL ကူးယူရန်</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {showSqlPreview && (
+            <pre className="font-mono-num max-h-[340px] overflow-auto p-4 text-xs leading-relaxed text-slate-200">
+              <code>{schemaSql}</code>
+            </pre>
+          )}
+        </div>
+      </div>
+
       {/* Backup & Data Tools */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex items-center gap-2.5">
@@ -233,7 +443,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </h3>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          စာရင်းမှတ်တမ်း {state.transactions.length} ခုကို ဘရောက်ဆာတွင် သိမ်းဆည်းထားပါသည် (Refresh ပြုလုပ်သော်လည်း မပျောက်ပါ)
+          စာရင်းမှတ်တမ်း {state.transactions.length} ခုကို{' '}
+          {isCloudConnected ? 'Supabase Cloud Database' : 'ဘရောက်ဆာ Local Storage'} တွင်
+          သိမ်းဆည်းထားပါသည်
         </p>
 
         <div className="mt-5 flex flex-wrap gap-3">
@@ -264,8 +476,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              onLoadSampleData();
+            onClick={async () => {
+              await onLoadSampleData();
               setFeedback({ type: 'success', message: 'နမူနာစာရင်းများ ထည့်သွင်းပြီးပါပြီ။' });
             }}
             className="flex min-h-[44px] items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
@@ -288,8 +500,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span className="text-xs font-semibold text-red-900">အားလုံးဖျက်မည်မှာ သေချာပါသလား။</span>
               <button
                 type="button"
-                onClick={() => {
-                  onClearAllData();
+                onClick={async () => {
+                  await onClearAllData();
                   setConfirmClear(false);
                   setFeedback({ type: 'success', message: 'စာရင်းအားလုံးကို ရှင်းလင်းပြီးပါပြီ။' });
                 }}

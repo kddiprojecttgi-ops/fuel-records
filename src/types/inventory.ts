@@ -30,7 +30,6 @@ export interface Transaction {
   unit: TransactionUnit;
   quantity: number;
   party: string; // ပို့ဆောင်သူ (incoming) or သုံးစွဲသူ / ဌာန (outgoing)
-  reason: string; // အသုံးပြုရသည့်အကြောင်းရင်း (outgoing)
   note: string; // မှတ်ချက်
 }
 

@@ -290,7 +290,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                     <th className="px-4 py-3">ယူနစ်</th>
                     <th className="px-4 py-3 text-right">အရေအတွက်</th>
                     <th className="px-4 py-3">ပို့ဆောင်သူ / သုံးစွဲသူ</th>
-                    <th className="px-4 py-3">အကြောင်းရင်း / မှတ်ချက်</th>
+                    <th className="px-4 py-3">မှတ်ချက်</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -320,9 +320,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                         {tx.quantity}
                       </td>
                       <td className="px-4 py-3 text-slate-700">{tx.party || '-'}</td>
-                      <td className="px-4 py-3 text-slate-500">
-                        {[tx.reason, tx.note].filter(Boolean).join(' · ') || '-'}
-                      </td>
+                      <td className="px-4 py-3 text-slate-500">{tx.note || '-'}</td>
                     </tr>
                   ))}
                 </tbody>

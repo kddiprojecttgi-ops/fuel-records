@@ -26,8 +26,8 @@ import { downloadTransactionsCsv } from '../utils/csvExport.ts';
 
 interface HistoryPageProps {
   transactions: Transaction[];
-  onUpdateTransaction: (tx: Transaction) => { ok: boolean; error?: string };
-  onDeleteTransaction: (id: string) => { ok: boolean; error?: string };
+  onUpdateTransaction: (tx: Transaction) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteTransaction: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const HistoryPage: React.FC<HistoryPageProps> = ({
@@ -46,6 +46,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const counts = useMemo(() => {
     let incoming = 0;
@@ -67,7 +68,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       if (startDate && tx.date < startDate) return false;
       if (endDate && tx.date > endDate) return false;
       if (q) {
-        const hay = `${tx.party} ${tx.reason} ${tx.note} ${getFuelLabel(tx.fuelType)}`.toLowerCase();
+        const hay = `${tx.party} ${tx.note} ${getFuelLabel(tx.fuelType)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -82,9 +83,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     setSearchQuery('');
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingTx) return;
+    if (!editingTx || busy) return;
     setEditError(null);
 
     if (!editingTx.date) {
@@ -103,33 +104,42 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       setEditError('ပို့ဆောင်သူအမည် ထည့်သွင်းပေးပါ။');
       return;
     }
-    if (editingTx.type === 'outgoing' && (!editingTx.party.trim() || !editingTx.reason.trim())) {
-      setEditError('သုံးစွဲသူ / ဌာန နှင့် အသုံးပြုရသည့်အကြောင်းရင်း ထည့်သွင်းပေးပါ။');
+    if (editingTx.type === 'outgoing' && !editingTx.party.trim()) {
+      setEditError('သုံးစွဲသူ / ဌာန အမည် ထည့်သွင်းပေးပါ။');
       return;
     }
 
-    const res = onUpdateTransaction({
-      ...editingTx,
-      party: editingTx.party.trim(),
-      reason: editingTx.reason.trim(),
-      note: editingTx.note.trim(),
-    });
+    setBusy(true);
+    try {
+      const res = await onUpdateTransaction({
+        ...editingTx,
+        party: editingTx.party.trim(),
+        note: editingTx.note.trim(),
+      });
 
-    if (res.ok) {
-      setEditingTx(null);
-    } else {
-      setEditError(res.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။');
+      if (res.ok) {
+        setEditingTx(null);
+      } else {
+        setEditError(res.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။');
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleConfirmDelete = () => {
-    if (!deletingTx) return;
+  const handleConfirmDelete = async () => {
+    if (!deletingTx || busy) return;
     setDeleteError(null);
-    const res = onDeleteTransaction(deletingTx.id);
-    if (res.ok) {
-      setDeletingTx(null);
-    } else {
-      setDeleteError(res.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။');
+    setBusy(true);
+    try {
+      const res = await onDeleteTransaction(deletingTx.id);
+      if (res.ok) {
+        setDeletingTx(null);
+      } else {
+        setDeleteError(res.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။');
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -200,7 +210,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="အမည်၊ ဌာန၊ အကြောင်းရင်း၊ မှတ်ချက်ဖြင့် ရှာဖွေရန်..."
+              placeholder="အမည်၊ ဌာန၊ မှတ်ချက်ဖြင့် ရှာဖွေရန်..."
               className="min-h-[42px] w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
             />
           </div>
@@ -268,7 +278,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                       {activeTab === 'incoming' ? 'ပို့ဆောင်သူ' : 'သုံးစွဲသူ / ဌာန'}
                     </th>
                   )}
-                  {activeTab === 'outgoing' && <th className="px-5 py-3.5">အကြောင်းရင်း</th>}
                   <th className="px-5 py-3.5">မှတ်ချက်</th>
                   <th className="px-5 py-3.5 text-right">လုပ်ဆောင်ချက်</th>
                 </tr>
@@ -299,9 +308,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     </td>
                     {activeTab !== 'transfer' && (
                       <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
-                    )}
-                    {activeTab === 'outgoing' && (
-                      <td className="px-5 py-3.5 text-slate-600">{tx.reason || '-'}</td>
                     )}
                     <td className="max-w-xs truncate px-5 py-3.5 text-slate-500">
                       {tx.note || '-'}
@@ -454,21 +460,6 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     type="text"
                     value={editingTx.party}
                     onChange={(e) => setEditingTx({ ...editingTx, party: e.target.value })}
-                    className="mt-1 min-h-[42px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    required
-                  />
-                </div>
-              )}
-
-              {editingTx.type === 'outgoing' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    အသုံးပြုရသည့်အကြောင်းရင်း
-                  </label>
-                  <input
-                    type="text"
-                    value={editingTx.reason}
-                    onChange={(e) => setEditingTx({ ...editingTx, reason: e.target.value })}
                     className="mt-1 min-h-[42px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     required
                   />

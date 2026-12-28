@@ -5,13 +5,13 @@ import {
   ArrowUpCircle,
   BarChart3,
   ClipboardList,
-  Droplets,
   LayoutDashboard,
   Package,
   Settings,
   X,
 } from 'lucide-react';
 import type { PageId } from '../types/inventory.ts';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface SidebarProps {
   activePage: PageId;
@@ -48,8 +48,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <div className="flex h-full flex-col bg-blue-950 text-blue-50">
       <div className="flex items-center justify-between border-b border-blue-900/80 px-5 py-5">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <Droplets className="h-5 w-5" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5">
+            <img
+              src="/pwa-192x192.png"
+              alt="ဆီပုံးစာရင်း"
+              referrerPolicy="no-referrer"
+              className="h-full w-full rounded-md object-cover"
+            />
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-bold text-white">ဆီပုံးစာရင်းစနစ်</div>
@@ -88,9 +93,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      <div className="border-t border-blue-900/80 px-5 py-4 text-xs text-blue-300">
-        <div>ပီပါ ၁ လုံး = ပုံး ၇ ပုံး</div>
-        <div className="mt-1 text-blue-400">ဓာတ်ဆီ · ဒီဇယ် သီးခြားစာရင်း</div>
+      <div className="border-t border-blue-900/80 px-4 py-4 space-y-3">
+        <PWAInstallButton />
+        <div className="px-1 text-xs text-blue-300">
+          <div>ပီပါ ၁ လုံး = ပုံး ၇ ပုံး</div>
+          <div className="mt-1 text-blue-400">ဓာတ်ဆီ · ဒီဇယ် သီးခြားစာရင်း</div>
+        </div>
       </div>
     </div>
   );
