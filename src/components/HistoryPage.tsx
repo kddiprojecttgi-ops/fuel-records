@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Download,
@@ -47,6 +47,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(50);
+
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [activeTab, fuelFilter, startDate, endDate, searchQuery]);
 
   const counts = useMemo(() => {
     let incoming = 0;
@@ -283,7 +288,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredTransactions.map((tx) => (
+                {filteredTransactions.slice(0, visibleCount).map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50">
                     <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-slate-700">
                       {formatDisplayDate(tx.date)}
@@ -342,6 +347,29 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 ))}
               </tbody>
             </table>
+            {filteredTransactions.length > visibleCount && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
+                <span>
+                  စုစုပေါင်း {filteredTransactions.length} ခုအနက် {visibleCount} ခု ပြသထားပါသည်
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 50)}
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    နောက်ထပ် ၅၀ ခု ကြည့်ရန်
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(filteredTransactions.length)}
+                    className="rounded-md bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700"
+                  >
+                    အားလုံးကြည့်ရန်
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

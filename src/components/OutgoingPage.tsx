@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertCircle, ArrowUpCircle, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, OutgoingUnit, Transaction } from '../types/inventory.ts';
 import {
   applyTransactionToBalance,
   formatDisplayDate,
   getFuelLabel,
+  getRecentTransactions,
   getTodayDateString,
   getTotalBarrelCans,
   getUnitLabel,
-  sortTransactionsNewestFirst,
 } from '../utils/inventoryEngine.ts';
+import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface OutgoingPageProps {
   balances: AllBalances;
@@ -50,9 +51,10 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
       })
     : null;
 
-  const recentOutgoing = sortTransactionsNewestFirst(
-    transactions.filter((t) => t.type === 'outgoing')
-  ).slice(0, 8);
+  const recentOutgoing = useMemo(
+    () => getRecentTransactions(transactions, 8, 'outgoing'),
+    [transactions]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,56 +295,14 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
             </p>
 
             <div className="mt-5 space-y-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="text-xs font-semibold text-slate-500">လက်ရှိလက်ကျန်</div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအပြည့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.fullBarrels}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအဖွင့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-blue-700">
-                      {currentBalance.openBarrelRemaining}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပုံးသီးသန့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.looseCans}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <BalanceSnapshotBox title="လက်ရှိလက်ကျန်" balance={currentBalance} tone="neutral" />
 
               {preview && preview.ok && (
-                <div className="rounded-lg border border-orange-200 bg-orange-50/70 p-4">
-                  <div className="text-xs font-semibold text-orange-900">
-                    ထုတ်ယူပြီးနောက် ကျန်ရှိမည့်လက်ကျန်
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-xs text-orange-800">ပီပါအပြည့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-orange-950">
-                        {preview.balance.fullBarrels}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-orange-800">ပီပါအဖွင့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-orange-950">
-                        {preview.balance.openBarrelRemaining}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-orange-800">ပုံးသီးသန့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-orange-950">
-                        {preview.balance.looseCans}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <BalanceSnapshotBox
+                  title="ထုတ်ယူပြီးနောက် ကျန်ရှိမည့်လက်ကျန်"
+                  balance={preview.balance}
+                  tone="orange"
+                />
               )}
 
               {preview && !preview.ok && (

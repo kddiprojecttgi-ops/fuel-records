@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -15,11 +15,14 @@ import {
 import schemaSql from '../../supabase/schema.sql?raw';
 import type { AppSettings, InventoryState, Transaction } from '../types/inventory.ts';
 import { BARREL_TO_CAN } from '../utils/inventoryEngine.ts';
+import { sanitizeImportedTransactions, sanitizeSettingsInput } from '../utils/storage.ts';
 
 export interface CloudConnectionStatus {
   loading: boolean;
   configured: boolean;
   schemaReady: boolean;
+  apiReachable?: boolean;
+  error?: string;
 }
 
 interface SettingsPageProps {
@@ -57,7 +60,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isCloudConnected = cloudStatus.configured && cloudStatus.schemaReady;
+  const isCloudConnected =
+    cloudStatus.configured && cloudStatus.schemaReady && !cloudStatus.error;
+
+  useEffect(() => {
+    setDepotName(state.settings.depotName);
+    setPetrolThreshold(String(state.settings.lowStockAlertCans.petrol));
+    setDieselThreshold(String(state.settings.lowStockAlertCans.diesel));
+  }, [state.settings]);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +115,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleExportJson = () => {
@@ -122,7 +132,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -130,24 +140,36 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     if (!file) return;
     setFeedback(null);
     try {
+      if (file.size > 2 * 1024 * 1024) {
+        setFeedback({ type: 'error', message: 'ဖိုင်အရွယ်အစား 2MB ထက် မကျော်ရပါ။' });
+        return;
+      }
       const text = await file.text();
       const parsed = JSON.parse(text) as {
-        transactions?: Transaction[];
-        settings?: AppSettings;
+        transactions?: unknown;
+        settings?: unknown;
       };
-      if (!Array.isArray(parsed.transactions)) {
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
         setFeedback({ type: 'error', message: 'ဖိုင်ပုံစံ မမှန်ကန်ပါ။' });
         return;
       }
-      const res = await onImportTransactions(parsed.transactions);
+      const sanitizedTxs = sanitizeImportedTransactions(parsed.transactions);
+      if (!sanitizedTxs.ok) {
+        setFeedback({ type: 'error', message: sanitizedTxs.error });
+        return;
+      }
+      const res = await onImportTransactions(sanitizedTxs.transactions);
       if (res.ok) {
-        if (parsed.settings?.depotName) {
-          await onUpdateSettings(parsed.settings);
-          setDepotName(parsed.settings.depotName);
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          const cleanSettings = sanitizeSettingsInput(parsed.settings);
+          await onUpdateSettings(cleanSettings);
+          setDepotName(cleanSettings.depotName);
+          setPetrolThreshold(String(cleanSettings.lowStockAlertCans.petrol));
+          setDieselThreshold(String(cleanSettings.lowStockAlertCans.diesel));
         }
         setFeedback({
           type: 'success',
-          message: `အရန်ဖိုင်မှ စာရင်း ${parsed.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`,
+          message: `အရန်ဖိုင်မှ စာရင်း ${sanitizedTxs.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`,
         });
       } else {
         setFeedback({ type: 'error', message: res.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' });
@@ -306,12 +328,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </button>
         </div>
 
+        {cloudStatus.error && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>{cloudStatus.error}</span>
+          </div>
+        )}
+
         {/* 2-Step Configuration Checklist */}
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-bold text-slate-900">
-                ၁။ AI Studio Secrets သတ်မှတ်ခြင်း
+                ၁။ Server Environment Variables (AI Studio / Vercel)
               </span>
               <span
                 className={`text-xs font-semibold ${
@@ -322,8 +351,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              AI Studio ၏ <strong>Settings → Secrets</strong> ထဲတွင် အောက်ပါ Server-side Secret
-              အမည် ၂ ခုကို ထည့်သွင်းပေးပါ (Key များကို Frontend တွင် မသိမ်းဘဲ Server မှသာ လုံခြုံစွာ ဖတ်ရှုပါသည်)။
+              AI Studio ၏ <strong>Settings → Secrets</strong> သို့မဟုတ် Vercel တွင် Deploy လုပ်ပါက{' '}
+              <strong>Vercel Project → Settings → Environment Variables</strong> ထဲတွင် အောက်ပါ Key ၂ ခုကို
+              ထည့်သွင်းပြီး <strong>Redeploy</strong> ပြုလုပ်ပေးပါ (Server မှသာ လုံခြုံစွာ ဖတ်ရှုပါသည်)။
             </p>
             <div className="mt-3 space-y-2">
               {['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'].map((envName) => (

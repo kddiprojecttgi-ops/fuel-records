@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowDownCircle, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, IncomingUnit, Transaction } from '../types/inventory.ts';
 import {
   applyTransactionToBalance,
   formatDisplayDate,
   getFuelLabel,
+  getRecentTransactions,
   getTodayDateString,
   getUnitLabel,
-  sortTransactionsNewestFirst,
 } from '../utils/inventoryEngine.ts';
+import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface IncomingPageProps {
   balances: AllBalances;
@@ -47,9 +48,10 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
       })
     : null;
 
-  const recentIncoming = sortTransactionsNewestFirst(
-    transactions.filter((t) => t.type === 'incoming')
-  ).slice(0, 8);
+  const recentIncoming = useMemo(
+    () => getRecentTransactions(transactions, 8, 'incoming'),
+    [transactions]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,56 +264,14 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
             </p>
 
             <div className="mt-5 space-y-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="text-xs font-semibold text-slate-500">လက်ရှိလက်ကျန်</div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအပြည့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.fullBarrels}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအဖွင့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-blue-700">
-                      {currentBalance.openBarrelRemaining}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပုံးသီးသန့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.looseCans}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <BalanceSnapshotBox title="လက်ရှိလက်ကျန်" balance={currentBalance} tone="neutral" />
 
               {preview?.ok && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-4">
-                  <div className="text-xs font-semibold text-emerald-800">
-                    သိမ်းဆည်းပြီးနောက် လက်ကျန် (+{qty} {unit === 'barrel' ? 'ပီပါ' : 'ပုံး'})
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-xs text-emerald-700">ပီပါအပြည့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-emerald-900">
-                        {preview.balance.fullBarrels}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-emerald-700">ပီပါအဖွင့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-emerald-900">
-                        {preview.balance.openBarrelRemaining}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-emerald-700">ပုံးသီးသန့်</div>
-                      <div className="font-mono-num mt-1 text-lg font-bold text-emerald-900">
-                        {preview.balance.looseCans}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <BalanceSnapshotBox
+                  title={`သိမ်းဆည်းပြီးနောက် လက်ကျန် (+${qty} ${unit === 'barrel' ? 'ပီပါ' : 'ပုံး'})`}
+                  balance={preview.balance}
+                  tone="emerald"
+                />
               )}
             </div>
           </div>

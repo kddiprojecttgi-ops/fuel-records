@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertCircle, ArrowLeftRight, ArrowRight, CheckCircle2, Info } from 'lucide-react';
 import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
   BARREL_TO_CAN,
   formatDisplayDate,
   getFuelLabel,
+  getRecentTransactions,
   getTodayDateString,
   getTotalEquivalentCans,
   previewTransfer,
-  sortTransactionsNewestFirst,
 } from '../utils/inventoryEngine.ts';
+import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface TransferPageProps {
   balances: AllBalances;
@@ -36,9 +37,10 @@ export const TransferPage: React.FC<TransferPageProps> = ({
   const currentBalance = balances[fuelType];
   const preview = previewTransfer(currentBalance, fuelType, cans);
 
-  const recentTransfers = sortTransactionsNewestFirst(
-    transactions.filter((t) => t.type === 'transfer')
-  ).slice(0, 8);
+  const recentTransfers = useMemo(
+    () => getRecentTransactions(transactions, 8, 'transfer'),
+    [transactions]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,66 +221,29 @@ export const TransferPage: React.FC<TransferPageProps> = ({
             </p>
 
             <div className="mt-5 space-y-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <div className="text-xs font-semibold text-slate-500">ပြောင်းထည့်မီ လက်ရှိလက်ကျန်</div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအပြည့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.fullBarrels}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပီပါအဖွင့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-blue-700">
-                      {currentBalance.openBarrelRemaining}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-slate-500">ပုံးသီးသန့်</div>
-                    <div className="font-mono-num mt-1 text-lg font-bold text-slate-900">
-                      {currentBalance.looseCans}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <BalanceSnapshotBox
+                title="ပြောင်းထည့်မီ လက်ရှိလက်ကျန်"
+                balance={currentBalance}
+                tone="neutral"
+              />
 
               <div className="flex justify-center text-blue-600">
                 <ArrowRight className="h-5 w-5 rotate-90" />
               </div>
 
               {preview.ok ? (
-                <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-4">
-                  <div className="text-xs font-semibold text-blue-900">
-                    ပြောင်းထည့်ပြီးနောက် လက်ကျန် ({cans} ပုံး ပြောင်းထည့်ပြီး)
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-xs text-blue-700">ပီပါအပြည့်</div>
-                      <div className="font-mono-num mt-1 text-xl font-bold text-blue-950">
-                        {preview.balance.fullBarrels}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-blue-700">ပီပါအဖွင့်</div>
-                      <div className="font-mono-num mt-1 text-xl font-bold text-blue-700">
-                        {preview.balance.openBarrelRemaining}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-blue-700">ပုံးသီးသန့်</div>
-                      <div className="font-mono-num mt-1 text-xl font-bold text-blue-950">
-                        {preview.balance.looseCans}
-                      </div>
-                    </div>
-                  </div>
-                  {currentBalance.openBarrelRemaining > 0 &&
-                    preview.balance.openBarrelRemaining === 0 && (
-                      <div className="mt-3 border-t border-blue-200 pt-2.5 text-xs font-medium text-blue-900">
-                        အဖွင့်ပီပါ ၇ ပုံးပြည့်သွားသဖြင့် ပီပါအဖွင့်စာရင်းမှ အလိုအလျောက် ပယ်ဖျက်ပြီး ပုံးသီးသန့်ထဲသို့ ထည့်သွင်းပေးပါမည်။
-                      </div>
-                    )}
-                </div>
+                <BalanceSnapshotBox
+                  title={`ပြောင်းထည့်ပြီးနောက် လက်ကျန် (${cans} ပုံး ပြောင်းထည့်ပြီး)`}
+                  balance={preview.balance}
+                  tone="blue"
+                  emphasis
+                  footerNote={
+                    currentBalance.openBarrelRemaining > 0 &&
+                    preview.balance.openBarrelRemaining === 0
+                      ? 'အဖွင့်ပီပါ ၇ ပုံးပြည့်သွားသဖြင့် ပီပါအဖွင့်စာရင်းမှ အလိုအလျောက် ပယ်ဖျက်ပြီး ပုံးသီးသန့်ထဲသို့ ထည့်သွင်းပေးပါမည်။'
+                      : undefined
+                  }
+                />
               ) : (
                 <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
                   <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />

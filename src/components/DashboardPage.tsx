@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowDownCircle,
   ArrowLeftRight,
@@ -8,14 +8,11 @@ import {
 } from 'lucide-react';
 import type { AllBalances, AppSettings, PageId, Transaction } from '../types/inventory.ts';
 import {
-  formatBarrelAndCanText,
   formatDisplayDate,
   getFuelLabel,
-  getTodayDateString,
+  getRecentTransactions,
   getTransactionTypeLabel,
   getUnitLabel,
-  sortTransactionsNewestFirst,
-  summarizeTransactions,
 } from '../utils/inventoryEngine.ts';
 import { BalanceCard } from './BalanceCard.tsx';
 
@@ -34,16 +31,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
   onLoadSampleData,
 }) => {
-  const today = getTodayDateString();
-  const todayTxs = transactions.filter((t) => t.date === today);
-  const todaySummary = summarizeTransactions(todayTxs);
-
   const totalFullBarrels = balances.petrol.fullBarrels + balances.diesel.fullBarrels;
   const totalOpenBarrelCans =
     balances.petrol.openBarrelRemaining + balances.diesel.openBarrelRemaining;
   const totalLooseCans = balances.petrol.looseCans + balances.diesel.looseCans;
 
-  const recentTxs = sortTransactionsNewestFirst(transactions).slice(0, 8);
+  const recentTxs = useMemo(() => getRecentTransactions(transactions, 8), [transactions]);
 
   return (
     <div className="space-y-6">
@@ -202,7 +195,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         )}
       </div>
 
-      {/* Combined Stock Buckets + Today's Movements */}
+      {/* Combined Stock Buckets */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအပြည့်</div>
@@ -239,7 +232,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span>ဒီဇယ် {balances.diesel.looseCans} ပုံး</span>
           </div>
         </div>
-      </div>     
+      </div>
     </div>
   );
 };

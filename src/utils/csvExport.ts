@@ -7,12 +7,19 @@ import {
   getUnitLabel,
 } from './inventoryEngine.ts';
 
+const FORMULA_TRIGGER_RE = /^[\s\u00A0]*[=+\-@\t\r]/;
+
 function escapeCsvCell(value: string | number): string {
-  const str = String(value ?? '');
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '0';
   }
-  return str;
+  const raw = String(value ?? '');
+  // Neutralize spreadsheet formula/DDE injection on text fields
+  const safe = FORMULA_TRIGGER_RE.test(raw) ? `'${raw}` : raw;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
 }
 
 export function downloadTransactionsCsv(
@@ -96,5 +103,5 @@ export function downloadTransactionsCsv(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

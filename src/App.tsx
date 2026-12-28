@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Database, Menu, RefreshCw, WifiOff } from 'lucide-react';
 import type { AppSettings, InventoryState, PageId, Transaction } from './types/inventory.ts';
 import { useOnlineStatus } from './hooks/usePWAInstall.ts';
@@ -15,14 +15,30 @@ import {
   saveInventoryState,
 } from './utils/storage.ts';
 import { Sidebar } from './components/Sidebar.tsx';
+import { ReloadButton } from './components/ReloadButton.tsx';
 import { DashboardPage } from './components/DashboardPage.tsx';
-import { IncomingPage } from './components/IncomingPage.tsx';
-import { OutgoingPage } from './components/OutgoingPage.tsx';
-import { TransferPage } from './components/TransferPage.tsx';
-import { BalancePage } from './components/BalancePage.tsx';
-import { HistoryPage } from './components/HistoryPage.tsx';
-import { ReportsPage } from './components/ReportsPage.tsx';
-import { SettingsPage } from './components/SettingsPage.tsx';
+
+const IncomingPage = lazy(() =>
+  import('./components/IncomingPage.tsx').then((m) => ({ default: m.IncomingPage }))
+);
+const OutgoingPage = lazy(() =>
+  import('./components/OutgoingPage.tsx').then((m) => ({ default: m.OutgoingPage }))
+);
+const TransferPage = lazy(() =>
+  import('./components/TransferPage.tsx').then((m) => ({ default: m.TransferPage }))
+);
+const BalancePage = lazy(() =>
+  import('./components/BalancePage.tsx').then((m) => ({ default: m.BalancePage }))
+);
+const HistoryPage = lazy(() =>
+  import('./components/HistoryPage.tsx').then((m) => ({ default: m.HistoryPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./components/ReportsPage.tsx').then((m) => ({ default: m.ReportsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./components/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage }))
+);
 
 const PAGE_TITLES: Record<PageId, string> = {
   dashboard: 'ပင်မစာမျက်နှာ',
@@ -39,8 +55,18 @@ interface CloudStatus {
   loading: boolean;
   configured: boolean;
   schemaReady: boolean;
+  apiReachable?: boolean;
   error?: string;
 }
+
+const PageLoader: React.FC = () => (
+  <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-slate-200 bg-white p-8">
+    <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
+      <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
+      <span>စာမျက်နှာ ဖွင့်နေပါသည်...</span>
+    </div>
+  </div>
+);
 
 export default function App() {
   const [state, setState] = useState<InventoryState>(() => loadInventoryState());
@@ -51,19 +77,30 @@ export default function App() {
     configured: false,
     schemaReady: false,
   });
-  const [reloadState, setReloadState] = useState<{ active: boolean; percent: number }>({
-    active: false,
-    percent: 0,
-  });
-  const reloadTimerRef = useRef<number | null>(null);
+
+  const isFirstMountRef = useRef(true);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   const isOnline = useOnlineStatus();
+  const isCloudConnected = cloud.configured && cloud.schemaReady && !cloud.error;
 
-  const isCloudConnected = cloud.configured && cloud.schemaReady;
-
-  const fetchCloudState = useCallback(async () => {
+  const fetchCloudState = useCallback(async (): Promise<boolean> => {
     setCloud((prev) => ({ ...prev, loading: true }));
     try {
-      const res = await fetch('/api/state');
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json') || res.status === 404) {
+        setCloud({
+          loading: false,
+          configured: false,
+          schemaReady: false,
+          apiReachable: false,
+          error: 'API ဆာဗာ (/api/state) ကို ခေါ်ယူ၍ မရနိုင်ပါ။ Deployment API Route ကို စစ်ဆေးပါ။',
+        });
+        return false;
+      }
+
       const data = (await res.json()) as {
         configured?: boolean;
         schemaReady?: boolean;
@@ -72,27 +109,38 @@ export default function App() {
       };
       if (data.configured && data.schemaReady && data.state) {
         setState(data.state);
-        saveInventoryState(data.state);
         setCloud({
           loading: false,
           configured: true,
           schemaReady: true,
+          apiReachable: true,
         });
-      } else {
-        setCloud({
-          loading: false,
-          configured: Boolean(data.configured),
-          schemaReady: Boolean(data.schemaReady),
-          error: data.error,
-        });
+        return true;
       }
+
+      const errMsg =
+        data.error ||
+        (data.configured && data.schemaReady
+          ? 'Supabase မှ အချက်အလက်များ ရယူရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။'
+          : undefined);
+
+      setCloud({
+        loading: false,
+        configured: Boolean(data.configured),
+        schemaReady: Boolean(data.schemaReady),
+        apiReachable: true,
+        error: errMsg,
+      });
+      return false;
     } catch {
       setCloud({
         loading: false,
         configured: false,
         schemaReady: false,
+        apiReachable: false,
         error: 'ဆာဗာနှင့် ချိတ်ဆက်၍ မရနိုင်ပါ။',
       });
+      return false;
     }
   }, []);
 
@@ -101,192 +149,189 @@ export default function App() {
   }, [fetchCloudState]);
 
   useEffect(() => {
-    return () => {
-      if (reloadTimerRef.current !== null) {
-        window.clearInterval(reloadTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handlePageReload = async () => {
-    if (reloadState.active) return;
-
-    if (reloadTimerRef.current !== null) {
-      window.clearInterval(reloadTimerRef.current);
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
     }
-
-    setReloadState({ active: true, percent: 8 });
-    reloadTimerRef.current = window.setInterval(() => {
-      setReloadState((prev) => {
-        if (!prev.active || prev.percent >= 88) return prev;
-        const step = prev.percent < 45 ? 9 : prev.percent < 72 ? 5 : 2;
-        return { ...prev, percent: Math.min(88, prev.percent + step) };
-      });
-    }, 45);
-
-    const minAnimDelay = new Promise((resolve) => window.setTimeout(resolve, 420));
-    await Promise.all([fetchCloudState(), minAnimDelay]);
-
-    if (!isCloudConnected) {
-      setState(loadInventoryState());
-    }
-
-    if (reloadTimerRef.current !== null) {
-      window.clearInterval(reloadTimerRef.current);
-      reloadTimerRef.current = null;
-    }
-
-    setReloadState({ active: true, percent: 100 });
-    window.setTimeout(() => {
-      setReloadState({ active: false, percent: 0 });
-    }, 280);
-  };
-
-  useEffect(() => {
     saveInventoryState(state);
   }, [state]);
 
-  const commitLocalTransactions = (
-    nextTransactions: Transaction[]
-  ): { ok: boolean; error?: string } => {
-    const recalc = recalculateInventory(nextTransactions);
-    if (!recalc.ok) {
-      return { ok: false, error: recalc.error };
+  const handleReloadSync = useCallback(async () => {
+    const connected = await fetchCloudState();
+    if (!connected) {
+      setState(loadInventoryState());
     }
-    setState((prev) => ({
-      ...prev,
-      transactions: recalc.sortedTransactions,
-      balances: recalc.balances,
-    }));
-    return { ok: true };
-  };
+  }, [fetchCloudState]);
 
-  const handleAddTransaction = async (
-    txInput: Omit<Transaction, 'id' | 'createdAt'>
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (isCloudConnected) {
-      try {
-        const res = await fetch('/api/transactions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(txInput),
-        });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState; error?: string };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return { ok: true };
-        }
-        return { ok: false, error: data.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
-      } catch {
-        return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
+  const commitLocalTransactions = useCallback(
+    (nextTransactions: Transaction[]): { ok: boolean; error?: string } => {
+      const recalc = recalculateInventory(nextTransactions);
+      if (!recalc.ok) {
+        return { ok: false, error: recalc.error };
       }
-    }
+      setState((prev) => ({
+        ...prev,
+        transactions: recalc.sortedTransactions,
+        balances: recalc.balances,
+      }));
+      return { ok: true };
+    },
+    []
+  );
 
-    const newTx: Transaction = {
-      ...txInput,
-      id: generateTransactionId(),
-      createdAt: new Date().toISOString(),
-    };
-    return commitLocalTransactions([...state.transactions, newTx]);
-  };
-
-  const handleUpdateTransaction = async (
-    updatedTx: Transaction
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (isCloudConnected) {
-      try {
-        const res = await fetch(`/api/transactions/${encodeURIComponent(updatedTx.id)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updatedTx),
-        });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState; error?: string };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return { ok: true };
+  const handleAddTransaction = useCallback(
+    async (
+      txInput: Omit<Transaction, 'id' | 'createdAt'>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        try {
+          const res = await fetch('/api/transactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(txInput),
+          });
+          const data = (await res.json()) as {
+            ok: boolean;
+            state?: InventoryState;
+            error?: string;
+          };
+          if (data.ok && data.state) {
+            setState(data.state);
+            return { ok: true };
+          }
+          return { ok: false, error: data.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
+        } catch {
+          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
         }
-        return { ok: false, error: data.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။' };
-      } catch {
-        return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
       }
-    }
 
-    const nextList = state.transactions.map((t) => (t.id === updatedTx.id ? updatedTx : t));
-    return commitLocalTransactions(nextList);
-  };
+      const newTx: Transaction = {
+        ...txInput,
+        id: generateTransactionId(),
+        createdAt: new Date().toISOString(),
+      };
+      return commitLocalTransactions([...stateRef.current.transactions, newTx]);
+    },
+    [isCloudConnected, commitLocalTransactions]
+  );
 
-  const handleDeleteTransaction = async (
-    id: string
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (isCloudConnected) {
-      try {
-        const res = await fetch(`/api/transactions/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-        });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState; error?: string };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return { ok: true };
+  const handleUpdateTransaction = useCallback(
+    async (updatedTx: Transaction): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        try {
+          const res = await fetch(`/api/transactions/${encodeURIComponent(updatedTx.id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedTx),
+          });
+          const data = (await res.json()) as {
+            ok: boolean;
+            state?: InventoryState;
+            error?: string;
+          };
+          if (data.ok && data.state) {
+            setState(data.state);
+            return { ok: true };
+          }
+          return { ok: false, error: data.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။' };
+        } catch {
+          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
         }
-        return { ok: false, error: data.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။' };
-      } catch {
-        return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
       }
-    }
 
-    const nextList = state.transactions.filter((t) => t.id !== id);
-    return commitLocalTransactions(nextList);
-  };
+      const nextList = stateRef.current.transactions.map((t) =>
+        t.id === updatedTx.id ? updatedTx : t
+      );
+      return commitLocalTransactions(nextList);
+    },
+    [isCloudConnected, commitLocalTransactions]
+  );
 
-  const handleUpdateSettings = async (settings: AppSettings): Promise<void> => {
-    if (isCloudConnected) {
-      try {
-        const res = await fetch('/api/settings', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(settings),
-        });
-        const data = (await res.json()) as { ok: boolean; settings?: AppSettings };
-        if (data.ok && data.settings) {
-          setState((prev) => ({ ...prev, settings: data.settings! }));
-          return;
+  const handleDeleteTransaction = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        try {
+          const res = await fetch(`/api/transactions/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+          });
+          const data = (await res.json()) as {
+            ok: boolean;
+            state?: InventoryState;
+            error?: string;
+          };
+          if (data.ok && data.state) {
+            setState(data.state);
+            return { ok: true };
+          }
+          return { ok: false, error: data.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။' };
+        } catch {
+          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
         }
-      } catch {
-        // Fallback to local update if offline
       }
-    }
 
-    setState((prev) => ({
-      ...prev,
-      settings,
-    }));
-  };
+      const nextList = stateRef.current.transactions.filter((t) => t.id !== id);
+      return commitLocalTransactions(nextList);
+    },
+    [isCloudConnected, commitLocalTransactions]
+  );
 
-  const handleImportTransactions = async (
-    txs: Transaction[]
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (isCloudConnected) {
-      try {
-        const res = await fetch('/api/transactions/bulk', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'replace', transactions: txs }),
-        });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState; error?: string };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return { ok: true };
+  const handleUpdateSettings = useCallback(
+    async (settings: AppSettings): Promise<void> => {
+      if (isCloudConnected) {
+        try {
+          const res = await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settings),
+          });
+          const data = (await res.json()) as { ok: boolean; settings?: AppSettings };
+          if (data.ok && data.settings) {
+            setState((prev) => ({ ...prev, settings: data.settings! }));
+            return;
+          }
+        } catch {
+          // Fallback to local update if offline
         }
-        return { ok: false, error: data.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' };
-      } catch {
-        return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
       }
-    }
 
-    return commitLocalTransactions(txs);
-  };
+      setState((prev) => ({
+        ...prev,
+        settings,
+      }));
+    },
+    [isCloudConnected]
+  );
 
-  const handleLoadSampleData = async (): Promise<void> => {
+  const handleImportTransactions = useCallback(
+    async (txs: Transaction[]): Promise<{ ok: boolean; error?: string }> => {
+      if (isCloudConnected) {
+        try {
+          const res = await fetch('/api/transactions/bulk', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'replace', transactions: txs }),
+          });
+          const data = (await res.json()) as {
+            ok: boolean;
+            state?: InventoryState;
+            error?: string;
+          };
+          if (data.ok && data.state) {
+            setState(data.state);
+            return { ok: true };
+          }
+          return { ok: false, error: data.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' };
+        } catch {
+          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
+        }
+      }
+
+      return commitLocalTransactions(txs);
+    },
+    [isCloudConnected, commitLocalTransactions]
+  );
+
+  const handleLoadSampleData = useCallback(async (): Promise<void> => {
     const samples = createSampleTransactions();
     if (isCloudConnected) {
       try {
@@ -304,10 +349,10 @@ export default function App() {
         // Fallback
       }
     }
-    commitLocalTransactions([...state.transactions, ...samples]);
-  };
+    commitLocalTransactions([...stateRef.current.transactions, ...samples]);
+  }, [isCloudConnected, commitLocalTransactions]);
 
-  const handleClearAllData = async (): Promise<void> => {
+  const handleClearAllData = useCallback(async (): Promise<void> => {
     if (isCloudConnected) {
       try {
         const res = await fetch('/api/transactions', { method: 'DELETE' });
@@ -325,7 +370,7 @@ export default function App() {
       transactions: [],
       balances: createEmptyBalances(),
     }));
-  };
+  }, [isCloudConnected]);
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
@@ -369,11 +414,23 @@ export default function App() {
                         Supabase Cloud Database ချိတ်ဆက်ပြီး
                       </span>
                     </>
-                  ) : cloud.configured ? (
+                  ) : cloud.configured && !cloud.schemaReady ? (
                     <>
                       <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                       <span className="truncate font-medium text-amber-700">
                         Supabase SQL Schema Run ရန် လိုအပ်ပါသည်
+                      </span>
+                    </>
+                  ) : cloud.configured && cloud.error ? (
+                    <>
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                      <span className="truncate font-medium text-red-700">{cloud.error}</span>
+                    </>
+                  ) : cloud.apiReachable === false ? (
+                    <>
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      <span className="truncate font-medium text-amber-700">
+                        Local Storage Mode (API ဆာဗာ မတွေ့ရှိပါ)
                       </span>
                     </>
                   ) : (
@@ -394,57 +451,9 @@ export default function App() {
               <div className="font-semibold text-slate-700">{state.settings.depotName}</div>
               <div className="font-mono-num">{formatDisplayDate(getTodayDateString())}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => void handlePageReload()}
-              disabled={reloadState.active}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-75 whitespace-nowrap sm:text-sm"
-            >
-              <RefreshCw
-                className={`h-4 w-4 shrink-0 ${reloadState.active ? 'animate-spin' : ''}`}
-              />
-              <span>
-                {reloadState.active ? (
-                  <span className="font-mono-num">{reloadState.percent}%</span>
-                ) : (
-                  'Reload'
-                )}
-              </span>
-            </button>
+            <ReloadButton onReload={handleReloadSync} />
           </div>
         </header>
-
-        {reloadState.active && (
-          <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[1px]">
-            <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                    <RefreshCw className="h-5 w-5 animate-spin" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      ပြန်လည်စတင်နေပါသည်
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      စာရင်းအချက်အလက်များ စစ်ဆေးနေပါသည်...
-                    </div>
-                  </div>
-                </div>
-                <div className="font-mono-num text-xl font-bold text-blue-700">
-                  {reloadState.percent}%
-                </div>
-              </div>
-
-              <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-blue-600 transition-[width] duration-100 ease-out"
-                  style={{ width: `${reloadState.percent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Main Content */}
         <main className="mx-auto w-full max-w-[1360px] flex-1 p-4 sm:p-6 lg:p-8">
@@ -461,18 +470,29 @@ export default function App() {
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                 <div>
-                  {!cloud.configured ? (
+                  {cloud.apiReachable === false ? (
                     <span>
-                      Supabase Cloud နှင့် ချိတ်ဆက်ရန် AI Studio ၏ Secrets ထဲတွင်{' '}
+                      {cloud.error || 'Backend API (/api/state) ကို ခေါ်ယူ၍ မရနိုင်ပါ။'}{' '}
+                      (လောလောဆယ် Browser Local Storage ဖြင့် ယာယီအသုံးပြုနေပါသည်)
+                    </span>
+                  ) : !cloud.configured ? (
+                    <span>
+                      Supabase Cloud နှင့် ချိတ်ဆက်ရန် AI Studio Secrets (သို့မဟုတ်){' '}
+                      <strong>Vercel Project → Settings → Environment Variables</strong> ထဲတွင်{' '}
                       <code className="font-mono-num font-semibold">SUPABASE_URL</code> နှင့်{' '}
                       <code className="font-mono-num font-semibold">SUPABASE_SERVICE_ROLE_KEY</code>{' '}
-                      တို့ကို ထည့်သွင်းပေးပါ။ (လောလောဆယ် Browser Local Storage ဖြင့် ယာယီအသုံးပြုနိုင်ပါသည်)
+                      တို့ကို ထည့်သွင်းပြီး Redeploy ပြုလုပ်ပေးပါ။ (လောလောဆယ် Browser Local Storage ဖြင့်
+                      ယာယီအသုံးပြုနိုင်ပါသည်)
                     </span>
-                  ) : (
+                  ) : !cloud.schemaReady ? (
                     <span>
                       Supabase ချိတ်ဆက်ထားပြီးဖြစ်သော်လည်း SQL Editor တွင်{' '}
                       <code className="font-mono-num font-semibold">supabase/schema.sql</code> ကို Run
                       ပေးရန် လိုအပ်နေပါသည်။
+                    </span>
+                  ) : (
+                    <span>
+                      {cloud.error || 'Supabase ချိတ်ဆက်မှုတွင် အမှားဖြစ်ပေါ်နေပါသည်။'}
                     </span>
                   )}
                 </div>
@@ -497,62 +517,71 @@ export default function App() {
               onLoadSampleData={() => void handleLoadSampleData()}
             />
           )}
-          {activePage === 'incoming' && (
-            <IncomingPage
-              balances={state.balances}
-              transactions={state.transactions}
-              onAddTransaction={handleAddTransaction}
-            />
-          )}
-          {activePage === 'outgoing' && (
-            <OutgoingPage
-              balances={state.balances}
-              transactions={state.transactions}
-              onAddTransaction={handleAddTransaction}
-            />
-          )}
-          {activePage === 'transfer' && (
-            <TransferPage
-              balances={state.balances}
-              transactions={state.transactions}
-              onAddTransaction={handleAddTransaction}
-            />
-          )}
-          {activePage === 'balance' && (
-            <BalancePage
-              balances={state.balances}
-              settings={state.settings}
-              onNavigate={setActivePage}
-            />
-          )}
-          {activePage === 'history' && (
-            <HistoryPage
-              transactions={state.transactions}
-              onUpdateTransaction={handleUpdateTransaction}
-              onDeleteTransaction={handleDeleteTransaction}
-            />
-          )}
-          {activePage === 'reports' && (
-            <ReportsPage
-              balances={state.balances}
-              transactions={state.transactions}
-              settings={state.settings}
-            />
-          )}
-          {activePage === 'settings' && (
-            <SettingsPage
-              state={state}
-              cloudStatus={{
-                loading: cloud.loading,
-                configured: cloud.configured,
-                schemaReady: cloud.schemaReady,
-              }}
-              onRecheckCloud={fetchCloudState}
-              onUpdateSettings={handleUpdateSettings}
-              onImportTransactions={handleImportTransactions}
-              onLoadSampleData={handleLoadSampleData}
-              onClearAllData={handleClearAllData}
-            />
+
+          {activePage !== 'dashboard' && (
+            <Suspense fallback={<PageLoader />}>
+              {activePage === 'incoming' && (
+                <IncomingPage
+                  balances={state.balances}
+                  transactions={state.transactions}
+                  onAddTransaction={handleAddTransaction}
+                />
+              )}
+              {activePage === 'outgoing' && (
+                <OutgoingPage
+                  balances={state.balances}
+                  transactions={state.transactions}
+                  onAddTransaction={handleAddTransaction}
+                />
+              )}
+              {activePage === 'transfer' && (
+                <TransferPage
+                  balances={state.balances}
+                  transactions={state.transactions}
+                  onAddTransaction={handleAddTransaction}
+                />
+              )}
+              {activePage === 'balance' && (
+                <BalancePage
+                  balances={state.balances}
+                  settings={state.settings}
+                  onNavigate={setActivePage}
+                />
+              )}
+              {activePage === 'history' && (
+                <HistoryPage
+                  transactions={state.transactions}
+                  onUpdateTransaction={handleUpdateTransaction}
+                  onDeleteTransaction={handleDeleteTransaction}
+                />
+              )}
+              {activePage === 'reports' && (
+                <ReportsPage
+                  balances={state.balances}
+                  transactions={state.transactions}
+                  settings={state.settings}
+                />
+              )}
+              {activePage === 'settings' && (
+                <SettingsPage
+                  state={state}
+                  cloudStatus={{
+                    loading: cloud.loading,
+                    configured: cloud.configured,
+                    schemaReady: cloud.schemaReady,
+                    apiReachable: cloud.apiReachable,
+                    error: cloud.error,
+                  }}
+                  onRecheckCloud={async () => {
+                    await fetchCloudState();
+                  }}
+                  onUpdateSettings={handleUpdateSettings}
+                  onImportTransactions={handleImportTransactions}
+                  onLoadSampleData={handleLoadSampleData}
+                  onClearAllData={handleClearAllData}
+                />
+              )}
+            </Suspense>
           )}
         </main>
       </div>

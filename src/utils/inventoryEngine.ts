@@ -229,6 +229,15 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
   });
 }
 
+export function getRecentTransactions(
+  transactions: Transaction[],
+  limit: number,
+  typeFilter?: TransactionType
+): Transaction[] {
+  const filtered = typeFilter ? transactions.filter((t) => t.type === typeFilter) : transactions;
+  return sortTransactionsNewestFirst(filtered).slice(0, limit);
+}
+
 export interface RecalculateResult {
   ok: boolean;
   balances: AllBalances;
