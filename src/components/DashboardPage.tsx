@@ -292,10 +292,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900">နောက်ဆုံးစာရင်းမှတ်တမ်းများ</h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              အဝင်/အထွက်နှင့် ပြောင်းထည့်မှု မှတ်တမ်းအားလုံး (နောက်ဆုံးမှတ်တမ်းမှ စတင်ပြသထားသည်)
-            </p>
+            <h3 className="text-base font-bold text-slate-900">မှတ်တမ်းများ</h3>
           </div>
           {sortedTxs.length > 0 && (
             <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
@@ -385,11 +382,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
                     <th className="px-5 py-3">ရက်စွဲ</th>
-                    <th className="px-5 py-3">ဆီအမျိုးအစား</th>
+                    <th className="px-5 py-3">ဆီ</th>
                     <th className="px-5 py-3 text-right">အရေအတွက်</th>
-                    <th className="px-5 py-3">ပို့ဆောင်သူ / သုံးစွဲသူ</th>
+                    <th className="px-5 py-3">ပို့ / သုံး</th>
                     <th className="px-5 py-3">မှတ်ချက်</th>
-                    <th className="px-5 py-3 text-right">လုပ်ဆောင်ချက်</th>
+                    <th className="px-5 py-3 text-right"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -633,7 +630,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       htmlFor="edit-party"
                       className="block text-xs font-semibold text-slate-700"
                     >
-                      {editingTx.type === 'incoming' ? 'ပို့ဆောင်သူ' : 'သုံးစွဲသူ / ဌာန'}
+                      {editingTx.type === 'incoming' ? 'ပို့ဆောင်သူ' : 'သုံးစွဲသူ'}
                     </label>
                     <input
                       id="edit-party"
