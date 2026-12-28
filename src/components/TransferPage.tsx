@@ -4,6 +4,7 @@ import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
   BARREL_TO_CAN,
   formatDisplayDate,
+  formatQuantityNumber,
   getFuelLabel,
   getRecentTransactions,
   getTodayDateString,
@@ -193,7 +194,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({
             <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
               <span>
-                ပီပါမှ ပုံးသို့ ပြောင်းထည့်ခြင်းကို ဆီအဝင်၊ ဆီအထွက်အဖြစ် မတွက်ပါ။ စုစုပေါင်းဆီပမာဏ မပြောင်းလဲဘဲ ({getTotalEquivalentCans(currentBalance)} ပုံး) ပီပါနှင့် ပုံးသီးသန့်အကြားသာ ပြောင်းလဲပါမည်။
+                ပီပါမှ ပုံးသို့ ပြောင်းထည့်ခြင်းကို ဆီအဝင်၊ ဆီအထွက်အဖြစ် မတွက်ပါ။ စုစုပေါင်းဆီပမာဏ မပြောင်းလဲဘဲ ({formatQuantityNumber(getTotalEquivalentCans(currentBalance))} ပုံး) ပီပါနှင့် ပုံးသီးသန့်အကြားသာ ပြောင်းလဲပါမည်။
               </span>
             </div>
 
@@ -216,7 +217,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({
             </h3>
             <p className="mt-1 text-xs text-slate-500">
               {currentBalance.openBarrelRemaining > 0
-                ? `လက်ရှိ အဖွင့်ပီပါ (${currentBalance.openBarrelRemaining} ပုံးစာကျန်) ကို ဦးစားပေး အသုံးပြုပါမည်`
+                ? `လက်ရှိ အဖွင့်ပီပါ (${formatQuantityNumber(currentBalance.openBarrelRemaining)} ပုံးစာကျန်) ကို ဦးစားပေး အသုံးပြုပါမည်`
                 : 'အဖွင့်ပီပါ မရှိသေးပါသဖြင့် ပီပါအပြည့် ၁ လုံးကို ဖွင့်၍ ပြောင်းထည့်ပါမည်'}
             </p>
 

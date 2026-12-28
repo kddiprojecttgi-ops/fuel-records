@@ -15,6 +15,23 @@ export const EMPTY_FUEL_BALANCE: FuelBalance = {
   looseCans: 0,
 };
 
+export function roundHalf(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+export function isHalfStepPositive(value: number): boolean {
+  return (
+    Number.isFinite(value) &&
+    value > 0 &&
+    Math.abs(value * 2 - Math.round(value * 2)) < 1e-9
+  );
+}
+
+export function formatQuantityNumber(value: number): string {
+  const clean = roundHalf(value);
+  return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
+}
+
 export function createEmptyBalances(): AllBalances {
   return {
     petrol: { ...EMPTY_FUEL_BALANCE },
@@ -25,8 +42,8 @@ export function createEmptyBalances(): AllBalances {
 export function cloneBalance(b: FuelBalance): FuelBalance {
   return {
     fullBarrels: b.fullBarrels,
-    openBarrelRemaining: b.openBarrelRemaining,
-    looseCans: b.looseCans,
+    openBarrelRemaining: roundHalf(b.openBarrelRemaining),
+    looseCans: roundHalf(b.looseCans),
   };
 }
 
@@ -58,15 +75,15 @@ export function getUnitLabel(type: TransactionType, unit: TransactionUnit): stri
 }
 
 export function getTotalEquivalentCans(balance: FuelBalance): number {
-  return (
+  return roundHalf(
     balance.fullBarrels * BARREL_TO_CAN +
-    balance.openBarrelRemaining +
-    balance.looseCans
+      balance.openBarrelRemaining +
+      balance.looseCans
   );
 }
 
 export function getTotalBarrelCans(balance: FuelBalance): number {
-  return balance.fullBarrels * BARREL_TO_CAN + balance.openBarrelRemaining;
+  return roundHalf(balance.fullBarrels * BARREL_TO_CAN + balance.openBarrelRemaining);
 }
 
 export function getTodayDateString(): string {
@@ -103,9 +120,20 @@ export function applyTransactionToBalance(
 ): StepResult {
   const next = cloneBalance(current);
   const fuelName = getFuelLabel(tx.fuelType);
-  const qty = tx.quantity;
+  const qty = roundHalf(tx.quantity);
 
-  if (!Number.isInteger(qty) || qty <= 0) {
+  const allowHalfCan =
+    tx.type === 'outgoing' && (tx.unit === 'open_barrel' || tx.unit === 'loose_can');
+
+  if (allowHalfCan) {
+    if (!isHalfStepPositive(tx.quantity)) {
+      return {
+        ok: false,
+        balance: current,
+        error: 'အရေအတွက်သည် ၀.၅ (တစ်ဝက်) သို့မဟုတ် ၁ ပုံးစီတိုးသော ပမာဏ ဖြစ်ရပါမည်။',
+      };
+    }
+  } else if (!Number.isInteger(tx.quantity) || tx.quantity <= 0) {
     return {
       ok: false,
       balance: current,
@@ -117,7 +145,7 @@ export function applyTransactionToBalance(
     if (tx.unit === 'barrel') {
       next.fullBarrels += qty;
     } else if (tx.unit === 'can') {
-      next.looseCans += qty;
+      next.looseCans = roundHalf(next.looseCans + qty);
     } else {
       return {
         ok: false,
@@ -141,19 +169,19 @@ export function applyTransactionToBalance(
       return {
         ok: false,
         balance: current,
-        error: `${fuelName} ပီပါလက်ကျန် မလုံလောက်ပါ (ပီပါထဲတွင် ${availableInBarrels} ပုံးစာသာ ကျန်ရှိပါသည်)။`,
+        error: `${fuelName} ပီပါလက်ကျန် မလုံလောက်ပါ (ပီပါထဲတွင် ${formatQuantityNumber(availableInBarrels)} ပုံးစာသာ ကျန်ရှိပါသည်)။`,
       };
     }
 
     if (next.openBarrelRemaining >= qty) {
-      next.openBarrelRemaining -= qty;
+      next.openBarrelRemaining = roundHalf(next.openBarrelRemaining - qty);
     } else {
-      const remainingNeed = qty - next.openBarrelRemaining;
+      const remainingNeed = roundHalf(qty - next.openBarrelRemaining);
       const barrelsToOpen = Math.ceil(remainingNeed / BARREL_TO_CAN);
       next.fullBarrels -= barrelsToOpen;
-      next.openBarrelRemaining = barrelsToOpen * BARREL_TO_CAN - remainingNeed;
+      next.openBarrelRemaining = roundHalf(barrelsToOpen * BARREL_TO_CAN - remainingNeed);
     }
-    next.looseCans += qty;
+    next.looseCans = roundHalf(next.looseCans + qty);
     return { ok: true, balance: next };
   }
 
@@ -176,16 +204,16 @@ export function applyTransactionToBalance(
       return {
         ok: false,
         balance: current,
-        error: `${fuelName} ပီပါထဲတွင် လက်ကျန် မလုံလောက်ပါ (စုစုပေါင်း ${availableInBarrels} ပုံးစာသာ ရှိပါသည်)။`,
+        error: `${fuelName} ပီပါထဲတွင် လက်ကျန် မလုံလောက်ပါ (စုစုပေါင်း ${formatQuantityNumber(availableInBarrels)} ပုံးစာသာ ရှိပါသည်)။`,
       };
     }
     if (next.openBarrelRemaining >= qty) {
-      next.openBarrelRemaining -= qty;
+      next.openBarrelRemaining = roundHalf(next.openBarrelRemaining - qty);
     } else {
-      const remainingNeed = qty - next.openBarrelRemaining;
+      const remainingNeed = roundHalf(qty - next.openBarrelRemaining);
       const barrelsToOpen = Math.ceil(remainingNeed / BARREL_TO_CAN);
       next.fullBarrels -= barrelsToOpen;
-      next.openBarrelRemaining = barrelsToOpen * BARREL_TO_CAN - remainingNeed;
+      next.openBarrelRemaining = roundHalf(barrelsToOpen * BARREL_TO_CAN - remainingNeed);
     }
     return { ok: true, balance: next };
   }
@@ -195,10 +223,10 @@ export function applyTransactionToBalance(
       return {
         ok: false,
         balance: current,
-        error: `${fuelName} ပုံးသီးသန့် လက်ကျန် မလုံလောက်ပါ (လက်ကျန် ${next.looseCans} ပုံးသာ ရှိပါသည်)။`,
+        error: `${fuelName} ပုံးသီးသန့် လက်ကျန် မလုံလောက်ပါ (လက်ကျန် ${formatQuantityNumber(next.looseCans)} ပုံးသာ ရှိပါသည်)။`,
       };
     }
-    next.looseCans -= qty;
+    next.looseCans = roundHalf(next.looseCans - qty);
     return { ok: true, balance: next };
   }
 
@@ -223,7 +251,7 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
   return [...transactions].sort((a, b) => {
     const dateDiff = b.date.localeCompare(a.date);
     if (dateDiff !== 0) return dateDiff;
-    const createdDiff = b.createdAt.localeCompare(a.createdAt);
+    const createdDiff = a.createdAt.localeCompare(b.createdAt);
     if (createdDiff !== 0) return createdDiff;
     return b.id.localeCompare(a.id);
   });
@@ -331,21 +359,21 @@ export function summarizeTransactions(transactions: Transaction[]): PeriodFlowSu
     if (tx.type === 'incoming') {
       if (tx.unit === 'barrel') {
         bucket.inBarrels += tx.quantity;
-        bucket.inTotalCans += tx.quantity * BARREL_TO_CAN;
+        bucket.inTotalCans = roundHalf(bucket.inTotalCans + tx.quantity * BARREL_TO_CAN);
       } else {
-        bucket.inCans += tx.quantity;
-        bucket.inTotalCans += tx.quantity;
+        bucket.inCans = roundHalf(bucket.inCans + tx.quantity);
+        bucket.inTotalCans = roundHalf(bucket.inTotalCans + tx.quantity);
       }
     } else if (tx.type === 'outgoing') {
       if (tx.unit === 'full_barrel') {
         bucket.outBarrels += tx.quantity;
-        bucket.outTotalCans += tx.quantity * BARREL_TO_CAN;
+        bucket.outTotalCans = roundHalf(bucket.outTotalCans + tx.quantity * BARREL_TO_CAN);
       } else {
-        bucket.outCans += tx.quantity;
-        bucket.outTotalCans += tx.quantity;
+        bucket.outCans = roundHalf(bucket.outCans + tx.quantity);
+        bucket.outTotalCans = roundHalf(bucket.outTotalCans + tx.quantity);
       }
     } else if (tx.type === 'transfer') {
-      bucket.transferCans += tx.quantity;
+      bucket.transferCans = roundHalf(bucket.transferCans + tx.quantity);
     }
   }
 
@@ -355,7 +383,7 @@ export function summarizeTransactions(transactions: Transaction[]): PeriodFlowSu
 export function formatBarrelAndCanText(barrels: number, cans: number): string {
   const parts: string[] = [];
   if (barrels > 0) parts.push(`${barrels} ပီပါ`);
-  if (cans > 0) parts.push(`${cans} ပုံး`);
+  if (cans > 0) parts.push(`${formatQuantityNumber(cans)} ပုံး`);
   if (parts.length === 0) return '0 ပုံး';
   return parts.join(' ၊ ');
 }

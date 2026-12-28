@@ -6,10 +6,15 @@
 CREATE TABLE IF NOT EXISTS public.fuel_balances (
   fuel_type TEXT PRIMARY KEY CHECK (fuel_type IN ('petrol', 'diesel')),
   full_barrels INTEGER NOT NULL DEFAULT 0 CHECK (full_barrels >= 0),
-  open_barrel_remaining INTEGER NOT NULL DEFAULT 0 CHECK (open_barrel_remaining >= 0 AND open_barrel_remaining < 7),
-  loose_cans INTEGER NOT NULL DEFAULT 0 CHECK (loose_cans >= 0),
+  open_barrel_remaining NUMERIC(10, 1) NOT NULL DEFAULT 0 CHECK (open_barrel_remaining >= 0 AND open_barrel_remaining < 7),
+  loose_cans NUMERIC(10, 1) NOT NULL DEFAULT 0 CHECK (loose_cans >= 0),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ရှိပြီးသား ဇယားများအတွက် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Column အမျိုးအစား Update ပြုလုပ်ခြင်း
+ALTER TABLE public.fuel_balances
+  ALTER COLUMN open_barrel_remaining TYPE NUMERIC(10, 1) USING open_barrel_remaining::NUMERIC(10, 1),
+  ALTER COLUMN loose_cans TYPE NUMERIC(10, 1) USING loose_cans::NUMERIC(10, 1);
 
 INSERT INTO public.fuel_balances (fuel_type, full_barrels, open_barrel_remaining, loose_cans)
 VALUES
@@ -25,10 +30,13 @@ CREATE TABLE IF NOT EXISTS public.fuel_transactions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   fuel_type TEXT NOT NULL CHECK (fuel_type IN ('petrol', 'diesel')),
   unit TEXT NOT NULL CHECK (unit IN ('barrel', 'can', 'full_barrel', 'open_barrel', 'loose_can')),
-  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  quantity NUMERIC(10, 1) NOT NULL CHECK (quantity > 0),
   party TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT ''
 );
+
+ALTER TABLE public.fuel_transactions
+  ALTER COLUMN quantity TYPE NUMERIC(10, 1) USING quantity::NUMERIC(10, 1);
 
 CREATE INDEX IF NOT EXISTS idx_fuel_transactions_date
   ON public.fuel_transactions (tx_date, created_at);
@@ -55,14 +63,16 @@ ALTER TABLE public.fuel_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
 -- 5. Database Transaction ဖြင့် စာရင်းမှတ်တမ်းနှင့် လက်ကျန်စာရင်းကို တစ်ပြိုင်နက်တည်း Update လုပ်သည့် Function
+DROP FUNCTION IF EXISTS public.sync_fuel_ledger(JSONB, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER);
+
 CREATE OR REPLACE FUNCTION public.sync_fuel_ledger(
   p_transactions JSONB,
   p_petrol_full INTEGER,
-  p_petrol_open INTEGER,
-  p_petrol_loose INTEGER,
+  p_petrol_open NUMERIC,
+  p_petrol_loose NUMERIC,
   p_diesel_full INTEGER,
-  p_diesel_open INTEGER,
-  p_diesel_loose INTEGER
+  p_diesel_open NUMERIC,
+  p_diesel_loose NUMERIC
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -98,7 +108,7 @@ BEGIN
       (item->>'createdAt')::TIMESTAMPTZ,
       item->>'fuelType',
       item->>'unit',
-      (item->>'quantity')::INTEGER,
+      (item->>'quantity')::NUMERIC(10, 1),
       COALESCE(item->>'party', ''),
       COALESCE(item->>'note', '')
     FROM jsonb_array_elements(p_transactions) AS item;
@@ -117,7 +127,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.sync_fuel_ledger(JSONB, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.sync_fuel_ledger(JSONB, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER) TO service_role;
+REVOKE ALL ON FUNCTION public.sync_fuel_ledger(JSONB, INTEGER, NUMERIC, NUMERIC, INTEGER, NUMERIC, NUMERIC) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_fuel_ledger(JSONB, INTEGER, NUMERIC, NUMERIC, INTEGER, NUMERIC, NUMERIC) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

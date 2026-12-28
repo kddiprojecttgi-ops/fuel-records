@@ -4,6 +4,7 @@ import type { AllBalances, AppSettings, Transaction } from '../types/inventory.t
 import {
   formatBarrelAndCanText,
   formatDisplayDate,
+  formatQuantityNumber,
   getCurrentMonthString,
   getCurrentYearString,
   getFuelLabel,
@@ -189,28 +190,28 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                   <td className="px-4 py-3.5 font-bold text-slate-900">ဓာတ်ဆီ</td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-emerald-700">
                     {formatBarrelAndCanText(summary.petrol.inBarrels, summary.petrol.inCans)} (ညီမျှ{' '}
-                    {summary.petrol.inTotalCans} ပုံး)
+                    {formatQuantityNumber(summary.petrol.inTotalCans)} ပုံး)
                   </td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-red-700">
                     {formatBarrelAndCanText(summary.petrol.outBarrels, summary.petrol.outCans)}{' '}
-                    (ညီမျှ {summary.petrol.outTotalCans} ပုံး)
+                    (ညီမျှ {formatQuantityNumber(summary.petrol.outTotalCans)} ပုံး)
                   </td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-blue-700">
-                    {summary.petrol.transferCans} ပုံး
+                    {formatQuantityNumber(summary.petrol.transferCans)} ပုံး
                   </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-3.5 font-bold text-slate-900">ဒီဇယ်</td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-emerald-700">
                     {formatBarrelAndCanText(summary.diesel.inBarrels, summary.diesel.inCans)} (ညီမျှ{' '}
-                    {summary.diesel.inTotalCans} ပုံး)
+                    {formatQuantityNumber(summary.diesel.inTotalCans)} ပုံး)
                   </td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-red-700">
                     {formatBarrelAndCanText(summary.diesel.outBarrels, summary.diesel.outCans)}{' '}
-                    (ညီမျှ {summary.diesel.outTotalCans} ပုံး)
+                    (ညီမျှ {formatQuantityNumber(summary.diesel.outTotalCans)} ပုံး)
                   </td>
                   <td className="font-mono-num px-4 py-3.5 font-semibold text-blue-700">
-                    {summary.diesel.transferCans} ပုံး
+                    {formatQuantityNumber(summary.diesel.transferCans)} ပုံး
                   </td>
                 </tr>
               </tbody>
@@ -241,13 +242,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                     {balances.petrol.fullBarrels}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-semibold text-blue-700">
-                    {balances.petrol.openBarrelRemaining}
+                    {formatQuantityNumber(balances.petrol.openBarrelRemaining)}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-semibold">
-                    {balances.petrol.looseCans}
+                    {formatQuantityNumber(balances.petrol.looseCans)}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-bold text-blue-700">
-                    {getTotalEquivalentCans(balances.petrol)}
+                    {formatQuantityNumber(getTotalEquivalentCans(balances.petrol))}
                   </td>
                 </tr>
                 <tr>
@@ -256,13 +257,13 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                     {balances.diesel.fullBarrels}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-semibold text-blue-700">
-                    {balances.diesel.openBarrelRemaining}
+                    {formatQuantityNumber(balances.diesel.openBarrelRemaining)}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-semibold">
-                    {balances.diesel.looseCans}
+                    {formatQuantityNumber(balances.diesel.looseCans)}
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right font-bold text-blue-700">
-                    {getTotalEquivalentCans(balances.diesel)}
+                    {formatQuantityNumber(getTotalEquivalentCans(balances.diesel))}
                   </td>
                 </tr>
               </tbody>
@@ -317,7 +318,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                         {getUnitLabel(tx.type, tx.unit)}
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
-                        {tx.quantity}
+                        {formatQuantityNumber(tx.quantity)}
                       </td>
                       <td className="px-4 py-3 text-slate-700">{tx.party || '-'}</td>
                       <td className="px-4 py-3 text-slate-500">{tx.note || '-'}</td>

@@ -1,7 +1,11 @@
 import React from 'react';
 import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle } from 'lucide-react';
 import type { AllBalances, AppSettings, PageId } from '../types/inventory.ts';
-import { BARREL_TO_CAN, getTotalEquivalentCans } from '../utils/inventoryEngine.ts';
+import {
+  BARREL_TO_CAN,
+  formatQuantityNumber,
+  getTotalEquivalentCans,
+} from '../utils/inventoryEngine.ts';
 import { BalanceCard } from './BalanceCard.tsx';
 
 interface BalancePageProps {
@@ -93,13 +97,13 @@ export const BalancePage: React.FC<BalancePageProps> = ({
                   {balances.petrol.fullBarrels}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-semibold text-blue-700">
-                  {balances.petrol.openBarrelRemaining}
+                  {formatQuantityNumber(balances.petrol.openBarrelRemaining)}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-semibold text-slate-800">
-                  {balances.petrol.looseCans}
+                  {formatQuantityNumber(balances.petrol.looseCans)}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-bold text-blue-700">
-                  {petrolTotal}
+                  {formatQuantityNumber(petrolTotal)}
                 </td>
               </tr>
               <tr className="hover:bg-slate-50">
@@ -108,13 +112,13 @@ export const BalancePage: React.FC<BalancePageProps> = ({
                   {balances.diesel.fullBarrels}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-semibold text-blue-700">
-                  {balances.diesel.openBarrelRemaining}
+                  {formatQuantityNumber(balances.diesel.openBarrelRemaining)}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-semibold text-slate-800">
-                  {balances.diesel.looseCans}
+                  {formatQuantityNumber(balances.diesel.looseCans)}
                 </td>
                 <td className="font-mono-num px-5 py-4 text-right font-bold text-blue-700">
-                  {dieselTotal}
+                  {formatQuantityNumber(dieselTotal)}
                 </td>
               </tr>
             </tbody>

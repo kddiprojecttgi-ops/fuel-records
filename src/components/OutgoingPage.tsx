@@ -4,11 +4,14 @@ import type { AllBalances, FuelType, OutgoingUnit, Transaction } from '../types/
 import {
   applyTransactionToBalance,
   formatDisplayDate,
+  formatQuantityNumber,
   getFuelLabel,
   getRecentTransactions,
   getTodayDateString,
   getTotalBarrelCans,
   getUnitLabel,
+  isHalfStepPositive,
+  roundHalf,
 } from '../utils/inventoryEngine.ts';
 import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
@@ -37,16 +40,30 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
   );
 
   const qty = Number(quantityStr);
-  const isValidQty = Number.isInteger(qty) && qty > 0;
+  const allowsHalfCan = unit !== 'full_barrel';
+  const isValidQty = allowsHalfCan
+    ? isHalfStepPositive(qty)
+    : Number.isInteger(qty) && qty > 0;
+  const normalizedQty = isValidQty ? roundHalf(qty) : qty;
   const currentBalance = balances[fuelType];
   const barrelTotalCans = getTotalBarrelCans(currentBalance);
+
+  const handleSelectUnit = (nextUnit: OutgoingUnit) => {
+    setUnit(nextUnit);
+    if (nextUnit === 'full_barrel') {
+      const parsed = Number(quantityStr);
+      if (!Number.isInteger(parsed) || parsed < 1) {
+        setQuantityStr(String(Math.max(1, Math.round(parsed || 1))));
+      }
+    }
+  };
 
   const preview = isValidQty
     ? applyTransactionToBalance(currentBalance, {
         type: 'outgoing',
         fuelType,
         unit,
-        quantity: qty,
+        quantity: normalizedQty,
         date,
       })
     : null;
@@ -66,7 +83,12 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
       return;
     }
     if (!isValidQty) {
-      setFeedback({ type: 'error', message: 'အရေအတွက်သည် ၁ နှင့်အထက် ကိန်းပြည့်ဖြစ်ရပါမည်။' });
+      setFeedback({
+        type: 'error',
+        message: allowsHalfCan
+          ? 'အရေအတွက်သည် 0.5 (ပုံးတစ်ဝက်) သို့မဟုတ် 0.5 စီတိုးသော ပမာဏ ဖြစ်ရပါမည်။'
+          : 'ပီပါအပြည့် ထုတ်ယူရာတွင် အရေအတွက်သည် ၁ နှင့်အထက် ကိန်းပြည့်ဖြစ်ရပါမည်။',
+      });
       return;
     }
     if (!party.trim()) {
@@ -81,7 +103,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
         date,
         fuelType,
         unit,
-        quantity: qty,
+        quantity: normalizedQty,
         party: party.trim(),
         note: note.trim(),
       });
@@ -89,7 +111,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
       if (res.ok) {
         setFeedback({
           type: 'success',
-          message: `${getFuelLabel(fuelType)} ${qty} (${getUnitLabel('outgoing', unit)}) ဆီအထွက်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
+          message: `${getFuelLabel(fuelType)} ${formatQuantityNumber(normalizedQty)} (${getUnitLabel('outgoing', unit)}) ဆီအထွက်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
         });
         setQuantityStr('1');
         setNote('');
@@ -181,7 +203,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
               <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <button
                   type="button"
-                  onClick={() => setUnit('full_barrel')}
+                  onClick={() => handleSelectUnit('full_barrel')}
                   className={`flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors ${
                     unit === 'full_barrel'
                       ? 'border-red-600 bg-red-50 text-red-900'
@@ -196,7 +218,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setUnit('open_barrel')}
+                  onClick={() => handleSelectUnit('open_barrel')}
                   className={`flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors ${
                     unit === 'open_barrel'
                       ? 'border-red-600 bg-red-50 text-red-900'
@@ -205,13 +227,14 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                 >
                   <span className="text-sm font-bold">ပုံးအဖွင့် (ပီပါမှ)</span>
                   <span className="font-mono-num mt-1 text-xs text-slate-500">
-                    အဖွင့် {currentBalance.openBarrelRemaining} · စုစုပေါင်း {barrelTotalCans} ပုံး
+                    အဖွင့် {formatQuantityNumber(currentBalance.openBarrelRemaining)} · စုစုပေါင်း{' '}
+                    {formatQuantityNumber(barrelTotalCans)} ပုံး
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setUnit('loose_can')}
+                  onClick={() => handleSelectUnit('loose_can')}
                   className={`flex flex-col items-start rounded-lg border p-3.5 text-left transition-colors ${
                     unit === 'loose_can'
                       ? 'border-red-600 bg-red-50 text-red-900'
@@ -220,7 +243,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                 >
                   <span className="text-sm font-bold">ပုံးသီးသန့်</span>
                   <span className="font-mono-num mt-1 text-xs text-slate-500">
-                    လက်ကျန် - {currentBalance.looseCans} ပုံး
+                    လက်ကျန် - {formatQuantityNumber(currentBalance.looseCans)} ပုံး
                   </span>
                 </button>
               </div>
@@ -229,18 +252,42 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="out-qty" className="block text-sm font-semibold text-slate-700">
-                  အရေအတွက် ({unit === 'full_barrel' ? 'ပီပါလုံးရေ' : 'ပုံးအရေအတွက်'})
+                  အရေအတွက် ({unit === 'full_barrel' ? 'ပီပါလုံးရေ' : 'ပုံးအရေအတွက် · 0.5 ရွေးနိုင်'})
                 </label>
                 <input
                   id="out-qty"
                   type="number"
-                  min={1}
-                  step={1}
+                  min={allowsHalfCan ? 0.5 : 1}
+                  step={allowsHalfCan ? 0.5 : 1}
+                  inputMode={allowsHalfCan ? 'decimal' : 'numeric'}
                   value={quantityStr}
                   onChange={(e) => setQuantityStr(e.target.value)}
                   className="font-mono-num mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-base font-bold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                   required
                 />
+                {allowsHalfCan && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {[
+                      { value: '0.5', label: '0.5 ပုံး (တစ်ဝက်)' },
+                      { value: '1', label: '1 ပုံး' },
+                      { value: '1.5', label: '1.5 ပုံး' },
+                      { value: '2', label: '2 ပုံး' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        onClick={() => setQuantityStr(preset.value)}
+                        className={`font-mono-num min-h-[34px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          quantityStr.trim() === preset.value
+                            ? 'border-red-600 bg-red-600 text-white'
+                            : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-red-50 hover:text-red-800'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -351,7 +398,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
                       {getUnitLabel('outgoing', tx.unit)}
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-right font-bold text-red-700">
-                      -{tx.quantity}
+                      -{formatQuantityNumber(tx.quantity)}
                     </td>
                     <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
                     <td className="px-5 py-3.5 text-slate-500">{tx.note || '-'}</td>

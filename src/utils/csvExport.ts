@@ -1,6 +1,7 @@
 import type { AllBalances, Transaction } from '../types/inventory.ts';
 import {
   formatDisplayDate,
+  formatQuantityNumber,
   getFuelLabel,
   getTotalEquivalentCans,
   getTransactionTypeLabel,
@@ -45,9 +46,9 @@ export function downloadTransactionsCsv(
       [
         'ဓာတ်ဆီ',
         balances.petrol.fullBarrels,
-        balances.petrol.openBarrelRemaining,
-        balances.petrol.looseCans,
-        getTotalEquivalentCans(balances.petrol),
+        formatQuantityNumber(balances.petrol.openBarrelRemaining),
+        formatQuantityNumber(balances.petrol.looseCans),
+        formatQuantityNumber(getTotalEquivalentCans(balances.petrol)),
       ]
         .map(escapeCsvCell)
         .join(',')
@@ -56,9 +57,9 @@ export function downloadTransactionsCsv(
       [
         'ဒီဇယ်',
         balances.diesel.fullBarrels,
-        balances.diesel.openBarrelRemaining,
-        balances.diesel.looseCans,
-        getTotalEquivalentCans(balances.diesel),
+        formatQuantityNumber(balances.diesel.openBarrelRemaining),
+        formatQuantityNumber(balances.diesel.looseCans),
+        formatQuantityNumber(getTotalEquivalentCans(balances.diesel)),
       ]
         .map(escapeCsvCell)
         .join(',')
@@ -84,7 +85,7 @@ export function downloadTransactionsCsv(
         getTransactionTypeLabel(tx.type),
         getFuelLabel(tx.fuelType),
         getUnitLabel(tx.type, tx.unit),
-        tx.quantity,
+        formatQuantityNumber(tx.quantity),
         tx.party || '-',
         tx.note || '-',
       ]

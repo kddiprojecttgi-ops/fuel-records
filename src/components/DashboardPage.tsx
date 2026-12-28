@@ -9,10 +9,12 @@ import {
 import type { AllBalances, AppSettings, PageId, Transaction } from '../types/inventory.ts';
 import {
   formatDisplayDate,
+  formatQuantityNumber,
   getFuelLabel,
   getRecentTransactions,
   getTransactionTypeLabel,
   getUnitLabel,
+  roundHalf,
 } from '../utils/inventoryEngine.ts';
 import { BalanceCard } from './BalanceCard.tsx';
 
@@ -32,9 +34,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onLoadSampleData,
 }) => {
   const totalFullBarrels = balances.petrol.fullBarrels + balances.diesel.fullBarrels;
-  const totalOpenBarrelCans =
-    balances.petrol.openBarrelRemaining + balances.diesel.openBarrelRemaining;
-  const totalLooseCans = balances.petrol.looseCans + balances.diesel.looseCans;
+  const totalOpenBarrelCans = roundHalf(
+    balances.petrol.openBarrelRemaining + balances.diesel.openBarrelRemaining
+  );
+  const totalLooseCans = roundHalf(balances.petrol.looseCans + balances.diesel.looseCans);
 
   const recentTxs = useMemo(() => getRecentTransactions(transactions, 8), [transactions]);
 
@@ -180,7 +183,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         {getUnitLabel(tx.type, tx.unit)}
                       </td>
                       <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-right font-bold text-slate-900">
-                        {tx.quantity}
+                        {formatQuantityNumber(tx.quantity)}
                       </td>
                       <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
                       <td className="max-w-xs truncate px-5 py-3.5 text-slate-500">
@@ -212,24 +215,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအဖွင့်</div>
           <div className="font-mono-num mt-2 text-2xl font-bold text-blue-700">
-            {totalOpenBarrelCans} <span className="text-sm font-medium text-slate-500">ပုံးစာ</span>
+            {formatQuantityNumber(totalOpenBarrelCans)}{' '}
+            <span className="text-sm font-medium text-slate-500">ပုံးစာ</span>
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-            <span>ဓာတ်ဆီ {balances.petrol.openBarrelRemaining} ပုံးစာ</span>
+            <span>ဓာတ်ဆီ {formatQuantityNumber(balances.petrol.openBarrelRemaining)} ပုံးစာ</span>
             <span aria-hidden="true">·</span>
-            <span>ဒီဇယ် {balances.diesel.openBarrelRemaining} ပုံးစာ</span>
+            <span>ဒီဇယ် {formatQuantityNumber(balances.diesel.openBarrelRemaining)} ပုံးစာ</span>
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 sm:col-span-2 xl:col-span-1">
           <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပုံးသီးသန့်</div>
           <div className="font-mono-num mt-2 text-2xl font-bold text-slate-900">
-            {totalLooseCans} <span className="text-sm font-medium text-slate-500">ပုံး</span>
+            {formatQuantityNumber(totalLooseCans)}{' '}
+            <span className="text-sm font-medium text-slate-500">ပုံး</span>
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-            <span>ဓာတ်ဆီ {balances.petrol.looseCans} ပုံး</span>
+            <span>ဓာတ်ဆီ {formatQuantityNumber(balances.petrol.looseCans)} ပုံး</span>
             <span aria-hidden="true">·</span>
-            <span>ဒီဇယ် {balances.diesel.looseCans} ပုံး</span>
+            <span>ဒီဇယ် {formatQuantityNumber(balances.diesel.looseCans)} ပုံး</span>
           </div>
         </div>
       </div>

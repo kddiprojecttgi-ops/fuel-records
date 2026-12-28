@@ -9,7 +9,9 @@ import {
   BARREL_TO_CAN,
   createEmptyBalances,
   getTodayDateString,
+  isHalfStepPositive,
   recalculateInventory,
+  roundHalf,
 } from './inventoryEngine.ts';
 
 const STORAGE_KEY = 'fuel_barrel_inventory_v1';
@@ -106,7 +108,13 @@ export function sanitizeImportedTransactions(
     if (fuelType !== 'petrol' && fuelType !== 'diesel') {
       return { ok: false, error: 'ဆီအမျိုးအစား မမှန်ကန်ပါ။' };
     }
-    if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 1_000_000) {
+    const allowHalfCan =
+      type === 'outgoing' && (unit === 'open_barrel' || unit === 'loose_can');
+    if (allowHalfCan) {
+      if (!isHalfStepPositive(quantity) || quantity > 1_000_000) {
+        return { ok: false, error: 'အရေအတွက် မမှန်ကန်ပါ။' };
+      }
+    } else if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 1_000_000) {
       return { ok: false, error: 'အရေအတွက် မမှန်ကန်ပါ။' };
     }
     if (type === 'incoming' && unit !== 'barrel' && unit !== 'can') {
@@ -140,7 +148,7 @@ export function sanitizeImportedTransactions(
       createdAt,
       fuelType,
       unit,
-      quantity,
+      quantity: roundHalf(quantity),
       party: type === 'transfer' ? '' : party,
       note,
     });

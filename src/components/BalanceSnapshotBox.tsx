@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FuelBalance } from '../types/inventory.ts';
+import { formatQuantityNumber } from '../utils/inventoryEngine.ts';
 
 interface BalanceSnapshotBoxProps {
   title: string;
@@ -77,13 +78,13 @@ export const BalanceSnapshotBox: React.FC<BalanceSnapshotBoxProps> = ({
         <div>
           <div className={`text-xs ${styles.label}`}>ပီပါအဖွင့်</div>
           <div className={`font-mono-num mt-1 font-bold ${numberSize} ${styles.openValue}`}>
-            {balance.openBarrelRemaining}
+            {formatQuantityNumber(balance.openBarrelRemaining)}
           </div>
         </div>
         <div>
           <div className={`text-xs ${styles.label}`}>ပုံးသီးသန့်</div>
           <div className={`font-mono-num mt-1 font-bold ${numberSize} ${styles.value}`}>
-            {balance.looseCans}
+            {formatQuantityNumber(balance.looseCans)}
           </div>
         </div>
       </div>

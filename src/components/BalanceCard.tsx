@@ -1,7 +1,13 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { FuelBalance, FuelType } from '../types/inventory.ts';
-import { BARREL_TO_CAN, getFuelLabel, getTotalEquivalentCans } from '../utils/inventoryEngine.ts';
+import {
+  BARREL_TO_CAN,
+  formatQuantityNumber,
+  getFuelLabel,
+  getTotalEquivalentCans,
+  roundHalf,
+} from '../utils/inventoryEngine.ts';
 
 interface BalanceCardProps {
   fuelType: FuelType;
@@ -20,7 +26,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
   const totalCans = getTotalEquivalentCans(balance);
   const isLowStock = lowStockThresholdCans > 0 && totalCans <= lowStockThresholdCans;
   const openBarrelUsed =
-    balance.openBarrelRemaining > 0 ? BARREL_TO_CAN - balance.openBarrelRemaining : 0;
+    balance.openBarrelRemaining > 0 ? roundHalf(BARREL_TO_CAN - balance.openBarrelRemaining) : 0;
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -34,7 +40,8 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
         <div className="text-right">
           <div className="text-xs text-slate-500">စုစုပေါင်းညီမျှပမာဏ</div>
           <div className="font-mono-num mt-0.5 text-2xl font-bold text-blue-700">
-            {totalCans} <span className="text-sm font-semibold text-slate-600">ပုံး</span>
+            {formatQuantityNumber(totalCans)}{' '}
+            <span className="text-sm font-semibold text-slate-600">ပုံး</span>
           </div>
         </div>
       </div>
@@ -60,19 +67,25 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
         <div className="p-3.5 sm:p-4">
           <div className="text-xs font-medium text-slate-500">ပီပါအဖွင့်</div>
           <div className="font-mono-num mt-1.5 text-2xl font-bold text-blue-700">
-            {balance.openBarrelRemaining}
+            {formatQuantityNumber(balance.openBarrelRemaining)}
           </div>
           <div className="mt-0.5 text-xs text-slate-500">
-            {balance.openBarrelRemaining > 0 ? 'ပုံးစာ ကျန်' : 'ဖွင့်ထားခြင်းမရှိ'}
+            {balance.openBarrelRemaining === 0.5
+              ? 'ပုံးတစ်ဝက် ကျန်'
+              : balance.openBarrelRemaining > 0
+                ? 'ပုံးစာ ကျန်'
+                : 'ဖွင့်ထားခြင်းမရှိ'}
           </div>
         </div>
 
         <div className="p-3.5 sm:p-4">
           <div className="text-xs font-medium text-slate-500">ပုံးသီးသန့်</div>
           <div className="font-mono-num mt-1.5 text-2xl font-bold text-slate-900">
-            {balance.looseCans}
+            {formatQuantityNumber(balance.looseCans)}
           </div>
-          <div className="mt-0.5 text-xs text-slate-500">ပုံး</div>
+          <div className="mt-0.5 text-xs text-slate-500">
+            {balance.looseCans === 0.5 ? 'ပုံး (တစ်ဝက်)' : 'ပုံး'}
+          </div>
         </div>
       </div>
 
@@ -81,30 +94,36 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           <div className="flex items-center justify-between text-xs text-slate-600">
             <span>လက်ရှိ ပီပါအဖွင့် အခြေအနေ (၁ ပီပါ = ၇ ပုံး)</span>
             <span className="font-mono-num font-semibold text-slate-800">
-              {balance.openBarrelRemaining} / {BARREL_TO_CAN} ပုံးစာ ကျန်
+              {formatQuantityNumber(balance.openBarrelRemaining)} / {BARREL_TO_CAN} ပုံးစာ ကျန်
             </span>
           </div>
           <div className="mt-2.5 grid grid-cols-7 gap-1.5">
             {Array.from({ length: BARREL_TO_CAN }).map((_, idx) => {
-              const isFilled = idx < balance.openBarrelRemaining;
+              const slotFill = Math.max(0, Math.min(1, roundHalf(balance.openBarrelRemaining - idx)));
+              const isHalf = slotFill === 0.5;
+              const isFull = slotFill === 1;
               return (
                 <div
                   key={idx}
-                  className={`h-3 rounded-sm transition-colors ${
-                    isFilled ? 'bg-blue-600' : 'bg-slate-200'
+                  className={`h-3 overflow-hidden rounded-sm transition-colors ${
+                    isFull ? 'bg-blue-600' : 'bg-slate-200'
                   }`}
                   title={
-                    isFilled
+                    isFull
                       ? `ကျန်ရှိပုံး ${idx + 1}`
-                      : `ထုတ်ယူပြီး (${openBarrelUsed} ပုံး)`
+                      : isHalf
+                        ? `ပုံး ${idx + 1} (တစ်ဝက် 0.5 ပုံး ကျန်)`
+                        : `ထုတ်ယူပြီး (${formatQuantityNumber(openBarrelUsed)} ပုံး)`
                   }
-                />
+                >
+                  {isHalf && <div className="h-full w-1/2 bg-blue-600" />}
+                </div>
               );
             })}
           </div>
           <div className="mt-2 text-xs text-slate-500">
             {balance.openBarrelRemaining > 0
-              ? `အဖွင့်ပီပါထဲမှ ${openBarrelUsed} ပုံး ထုတ်ယူပြီး · ${balance.openBarrelRemaining} ပုံးစာ ကျန်ရှိသည်`
+              ? `အဖွင့်ပီပါထဲမှ ${formatQuantityNumber(openBarrelUsed)} ပုံး ထုတ်ယူပြီး · ${formatQuantityNumber(balance.openBarrelRemaining)} ပုံးစာ ကျန်ရှိသည်`
               : 'လက်ရှိတွင် ဖွင့်လက်စ ပီပါ မရှိပါ'}
           </div>
         </div>
