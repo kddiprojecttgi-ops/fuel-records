@@ -50,10 +50,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Quick Action Bar */}
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <h2 className="text-base font-bold text-slate-900">အမြန်စာရင်းသွင်းရန်</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            ယနေ့ ({formatDisplayDate(today)}) ဆီအဝင်၊ ဆီအထွက်နှင့် ပီပါမှ ပုံးပြောင်းထည့်မှုများကို မှတ်တမ်းတင်ပါ
-          </p>
+          <h2 className="text-base font-bold text-slate-900">စာရင်းသွင်းရန်</h2>
         </div>
         <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
           <button
@@ -86,17 +83,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Petrol & Diesel Balances */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <BalanceCard
-          fuelType="petrol"
-          balance={balances.petrol}
-          lowStockThresholdCans={settings.lowStockAlertCans.petrol}
-        />
-        <BalanceCard
           fuelType="diesel"
           balance={balances.diesel}
           lowStockThresholdCans={settings.lowStockAlertCans.diesel}
         />
+        <BalanceCard
+          fuelType="petrol"
+          balance={balances.petrol}
+          lowStockThresholdCans={settings.lowStockAlertCans.petrol}
+        />
       </div>
 
+      {/* Recent Transactions */}
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">နောက်ဆုံးစာရင်းမှတ်တမ်းများ</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              မကြာသေးမီက ဆောင်ရွက်ခဲ့သော အဝင်/အထွက်နှင့် ပြောင်းထည့်မှုများ
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('reports')}
+              className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <BarChart3 className="h-4 w-4" />
+              <span>အစီရင်ခံစာကြည့်ရန်</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('history')}
+              className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
+            >
+              <span>အားလုံးကြည့်ရန်</span>
+            </button>
+          </div>
+        </div>
+
+        
       {/* Combined Stock Buckets + Today's Movements */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -135,100 +161,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Today's Activity Summary */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-emerald-800">ယနေ့ဆီအဝင်</span>
-            <ArrowDownCircle className="h-5 w-5 text-emerald-600" />
-          </div>
-          <div className="mt-3 space-y-1.5 text-sm text-slate-800">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဓာတ်ဆီ</span>
-              <span className="font-mono-num font-semibold text-emerald-800">
-                {formatBarrelAndCanText(todaySummary.petrol.inBarrels, todaySummary.petrol.inCans)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဒီဇယ်</span>
-              <span className="font-mono-num font-semibold text-emerald-800">
-                {formatBarrelAndCanText(todaySummary.diesel.inBarrels, todaySummary.diesel.inCans)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-red-800">ယနေ့ဆီအထွက်</span>
-            <ArrowUpCircle className="h-5 w-5 text-red-600" />
-          </div>
-          <div className="mt-3 space-y-1.5 text-sm text-slate-800">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဓာတ်ဆီ</span>
-              <span className="font-mono-num font-semibold text-red-800">
-                {formatBarrelAndCanText(todaySummary.petrol.outBarrels, todaySummary.petrol.outCans)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဒီဇယ်</span>
-              <span className="font-mono-num font-semibold text-red-800">
-                {formatBarrelAndCanText(todaySummary.diesel.outBarrels, todaySummary.diesel.outCans)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-blue-800">ယနေ့ပြောင်းထည့်မှု</span>
-            <ArrowLeftRight className="h-5 w-5 text-blue-600" />
-          </div>
-          <div className="mt-3 space-y-1.5 text-sm text-slate-800">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဓာတ်ဆီ</span>
-              <span className="font-mono-num font-semibold text-blue-800">
-                {todaySummary.petrol.transferCans} ပုံး
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-600">ဒီဇယ်</span>
-              <span className="font-mono-num font-semibold text-blue-800">
-                {todaySummary.diesel.transferCans} ပုံး
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Transactions */}
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">နောက်ဆုံးစာရင်းမှတ်တမ်းများ</h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              မကြာသေးမီက ဆောင်ရွက်ခဲ့သော အဝင်/အထွက်နှင့် ပြောင်းထည့်မှုများ
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('reports')}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-            >
-              <BarChart3 className="h-4 w-4" />
-              <span>အစီရင်ခံစာကြည့်ရန်</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('history')}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 whitespace-nowrap"
-            >
-              <span>အားလုံးကြည့်ရန်</span>
-            </button>
-          </div>
-        </div>
 
         {recentTxs.length === 0 ? (
           <div className="px-6 py-12 text-center">
