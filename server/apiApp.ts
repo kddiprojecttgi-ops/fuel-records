@@ -11,17 +11,17 @@ import type {
   TransactionUnit,
 } from '../src/types/inventory.ts';
 import {
-  BARREL_TO_CAN,
+  MAX_BULK_TRANSACTIONS,
+  MAX_QUANTITY,
   createEmptyBalances,
-  isHalfStepPositive,
   recalculateInventory,
-  roundHalf,
+  validateTransactionFields,
 } from '../src/utils/inventoryEngine.ts';
 import { DEFAULT_SETTINGS } from '../src/utils/storage.ts';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_QUANTITY = 1_000_000;
-const MAX_BULK_TRANSACTIONS = 5000;
+const LEGACY_INTEGER_ERROR_MSG =
+  'Supabase ဇယားတွင် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Settings စာမျက်နှာရှိ နောက်ဆုံး SQL Script ကို Supabase SQL Editor တွင် ထပ်မံ Run ပေးပါ။';
 
 let cachedClientKey = '';
 let cachedClient: SupabaseClient | null = null;
@@ -115,81 +115,7 @@ function mapDbRowToTransaction(row: DbTransactionRow): Transaction {
   };
 }
 
-function validateTransactionInput(
-  body: unknown
-): { ok: true; data: Omit<Transaction, 'id' | 'createdAt'> } | { ok: false; error: string } {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { ok: false, error: 'အချက်အလက် ပုံစံ မမှန်ကန်ပါ။' };
-  }
-  const b = body as Record<string, unknown>;
-  const type = b.type;
-  const date = typeof b.date === 'string' ? b.date.trim() : '';
-  const fuelType = b.fuelType;
-  const unit = b.unit;
-  const quantity = typeof b.quantity === 'number' || typeof b.quantity === 'string' ? Number(b.quantity) : NaN;
-  const party = typeof b.party === 'string' ? b.party.trim().slice(0, 300) : '';
-  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : '';
-
-  if (type !== 'incoming' && type !== 'outgoing' && type !== 'transfer') {
-    return { ok: false, error: 'လုပ်ဆောင်ချက် အမျိုးအစား မမှန်ကန်ပါ။' };
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return { ok: false, error: 'ရက်စွဲ ပုံစံ မမှန်ကန်ပါ။' };
-  }
-  if (fuelType !== 'petrol' && fuelType !== 'diesel') {
-    return { ok: false, error: 'ဆီအမျိုးအစား မမှန်ကန်ပါ။' };
-  }
-  if (type === 'incoming' && unit !== 'barrel' && unit !== 'can') {
-    return { ok: false, error: 'ဆီအဝင် ယူနစ် မမှန်ကန်ပါ။' };
-  }
-  if (
-    type === 'outgoing' &&
-    unit !== 'full_barrel' &&
-    unit !== 'open_barrel' &&
-    unit !== 'loose_can'
-  ) {
-    return { ok: false, error: 'ဆီအထွက် ယူနစ် မမှန်ကန်ပါ။' };
-  }
-  if (type === 'transfer' && unit !== 'can') {
-    return { ok: false, error: 'ပြောင်းထည့်ယူနစ် မမှန်ကန်ပါ။' };
-  }
-
-  const allowsHalfCan =
-    type === 'outgoing' && (unit === 'open_barrel' || unit === 'loose_can');
-  if (allowsHalfCan) {
-    if (!isHalfStepPositive(quantity) || quantity > MAX_QUANTITY) {
-      return {
-        ok: false,
-        error: 'အရေအတွက်သည် 0.5 (ပုံးတစ်ဝက်) သို့မဟုတ် 0.5 စီတိုးသော မှန်ကန်သည့် ပမာဏ ဖြစ်ရပါမည်။',
-      };
-    }
-  } else if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
-    return { ok: false, error: 'အရေအတွက်သည် ၁ နှင့်အထက် မှန်ကန်သော ကိန်းပြည့်ဖြစ်ရပါမည်။' };
-  }
-
-  if (type === 'transfer' && quantity > BARREL_TO_CAN) {
-    return { ok: false, error: 'တစ်ကြိမ်လျှင် ၁ မှ ၇ ပုံးအတွင်းသာ ပြောင်းထည့်နိုင်ပါသည်။' };
-  }
-  if (type === 'incoming' && !party) {
-    return { ok: false, error: 'ပို့ဆောင်သူအမည် ထည့်သွင်းပေးပါ။' };
-  }
-  if (type === 'outgoing' && !party) {
-    return { ok: false, error: 'သုံးစွဲသူ / ဌာန အမည် ထည့်သွင်းပေးပါ။' };
-  }
-
-  return {
-    ok: true,
-    data: {
-      type,
-      date,
-      fuelType,
-      unit: unit as TransactionUnit,
-      quantity: roundHalf(quantity),
-      party: type === 'transfer' ? '' : party,
-      note,
-    },
-  };
-}
+const validateTransactionInput = validateTransactionFields;
 
 async function fetchStateFromSupabase(
   supabase: SupabaseClient,
@@ -313,11 +239,7 @@ async function commitLedgerDirectly(
     if (upsertErr) {
       console.error('Supabase direct upsert error:', upsertErr.code, upsertErr.message);
       if (isIntegerColumnMismatchError(upsertErr)) {
-        return {
-          ok: false,
-          error:
-            'Supabase ဇယားတွင် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Settings စာမျက်နှာရှိ နောက်ဆုံး SQL Script ကို Supabase SQL Editor တွင် ထပ်မံ Run ပေးပါ။',
-        };
+        return { ok: false, error: LEGACY_INTEGER_ERROR_MSG };
       }
       return { ok: false, error: 'စာရင်းမှတ်တမ်း သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
     }
@@ -347,11 +269,7 @@ async function commitLedgerDirectly(
   if (balErr) {
     console.error('Supabase direct balance upsert error:', balErr.code, balErr.message);
     if (isIntegerColumnMismatchError(balErr)) {
-      return {
-        ok: false,
-        error:
-          'Supabase ဇယားတွင် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Settings စာမျက်နှာရှိ နောက်ဆုံး SQL Script ကို Supabase SQL Editor တွင် ထပ်မံ Run ပေးပါ။',
-      };
+      return { ok: false, error: LEGACY_INTEGER_ERROR_MSG };
     }
     return { ok: false, error: 'လက်ကျန်စာရင်း Update ပြုလုပ်ရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
   }
@@ -421,12 +339,7 @@ async function commitLedgerToSupabase(
     }
 
     if (isIntegerColumnMismatchError(error)) {
-      return {
-        ok: false,
-        status: 409,
-        error:
-          'Supabase ဇယားတွင် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Settings စာမျက်နှာရှိ နောက်ဆုံး SQL Script ကို Supabase SQL Editor တွင် ထပ်မံ Run ပေးပါ။',
-      };
+      return { ok: false, status: 409, error: LEGACY_INTEGER_ERROR_MSG };
     }
 
     return {

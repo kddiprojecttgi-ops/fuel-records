@@ -8,8 +8,10 @@ import type {
 } from '../types/inventory.ts';
 
 export const BARREL_TO_CAN = 7;
+export const MAX_QUANTITY = 1_000_000;
+export const MAX_BULK_TRANSACTIONS = 5000;
 
-export const EMPTY_FUEL_BALANCE: FuelBalance = {
+const EMPTY_FUEL_BALANCE: FuelBalance = {
   fullBarrels: 0,
   openBarrelRemaining: 0,
   looseCans: 0,
@@ -32,6 +34,94 @@ export function formatQuantityNumber(value: number): string {
   return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
 }
 
+export function isValidDateString(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return (
+    parsed.getUTCFullYear() === y &&
+    parsed.getUTCMonth() === m - 1 &&
+    parsed.getUTCDate() === d
+  );
+}
+
+export function validateTransactionFields(
+  body: unknown
+): { ok: true; data: Omit<Transaction, 'id' | 'createdAt'> } | { ok: false; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, error: 'အချက်အလက် ပုံစံ မမှန်ကန်ပါ။' };
+  }
+  const b = body as Record<string, unknown>;
+  const type = b.type;
+  const date = typeof b.date === 'string' ? b.date.trim() : '';
+  const fuelType = b.fuelType;
+  const unit = b.unit;
+  const quantity =
+    typeof b.quantity === 'number' || typeof b.quantity === 'string' ? Number(b.quantity) : NaN;
+  const party = typeof b.party === 'string' ? b.party.trim().slice(0, 300) : '';
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : '';
+
+  if (type !== 'incoming' && type !== 'outgoing' && type !== 'transfer') {
+    return { ok: false, error: 'လုပ်ဆောင်ချက် အမျိုးအစား မမှန်ကန်ပါ။' };
+  }
+  if (!isValidDateString(date)) {
+    return { ok: false, error: 'ရက်စွဲ ပုံစံ မမှန်ကန်ပါ။' };
+  }
+  if (fuelType !== 'petrol' && fuelType !== 'diesel') {
+    return { ok: false, error: 'ဆီအမျိုးအစား မမှန်ကန်ပါ။' };
+  }
+  if (type === 'incoming' && unit !== 'barrel' && unit !== 'can') {
+    return { ok: false, error: 'ဆီအဝင် ယူနစ် မမှန်ကန်ပါ။' };
+  }
+  if (
+    type === 'outgoing' &&
+    unit !== 'full_barrel' &&
+    unit !== 'open_barrel' &&
+    unit !== 'loose_can'
+  ) {
+    return { ok: false, error: 'ဆီအထွက် ယူနစ် မမှန်ကန်ပါ။' };
+  }
+  if (type === 'transfer' && unit !== 'can') {
+    return { ok: false, error: 'ပြောင်းထည့်ယူနစ် မမှန်ကန်ပါ။' };
+  }
+
+  const allowsHalfCan =
+    type === 'outgoing' && (unit === 'open_barrel' || unit === 'loose_can');
+  if (allowsHalfCan) {
+    if (!isHalfStepPositive(quantity) || quantity > MAX_QUANTITY) {
+      return {
+        ok: false,
+        error: 'အရေအတွက်သည် 0.5 (ပုံးတစ်ဝက်) သို့မဟုတ် 0.5 စီတိုးသော မှန်ကန်သည့် ပမာဏ ဖြစ်ရပါမည်။',
+      };
+    }
+  } else if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > MAX_QUANTITY) {
+    return { ok: false, error: 'အရေအတွက်သည် ၁ နှင့်အထက် မှန်ကန်သော ကိန်းပြည့်ဖြစ်ရပါမည်။' };
+  }
+
+  if (type === 'transfer' && quantity > BARREL_TO_CAN) {
+    return { ok: false, error: 'တစ်ကြိမ်လျှင် ၁ မှ ၇ ပုံးအတွင်းသာ ပြောင်းထည့်နိုင်ပါသည်။' };
+  }
+  if (type === 'incoming' && !party) {
+    return { ok: false, error: 'ပို့ဆောင်သူအမည် ထည့်သွင်းပေးပါ။' };
+  }
+  if (type === 'outgoing' && !party) {
+    return { ok: false, error: 'သုံးစွဲသူ / ဌာန အမည် ထည့်သွင်းပေးပါ။' };
+  }
+
+  return {
+    ok: true,
+    data: {
+      type,
+      date,
+      fuelType,
+      unit: unit as TransactionUnit,
+      quantity: roundHalf(quantity),
+      party: type === 'transfer' ? '' : party,
+      note,
+    },
+  };
+}
+
 export function createEmptyBalances(): AllBalances {
   return {
     petrol: { ...EMPTY_FUEL_BALANCE },
@@ -39,7 +129,7 @@ export function createEmptyBalances(): AllBalances {
   };
 }
 
-export function cloneBalance(b: FuelBalance): FuelBalance {
+function cloneBalance(b: FuelBalance): FuelBalance {
   return {
     fullBarrels: b.fullBarrels,
     openBarrelRemaining: roundHalf(b.openBarrelRemaining),
@@ -130,7 +220,7 @@ export function applyTransactionToBalance(
       return {
         ok: false,
         balance: current,
-        error: 'အရေအတွက်သည် ၀.၅ (တစ်ဝက်) သို့မဟုတ် ၁ ပုံးစီတိုးသော ပမာဏ ဖြစ်ရပါမည်။',
+        error: 'အရေအတွက်သည် 0.5 (ပုံးတစ်ဝက်) သို့မဟုတ် 0.5 စီတိုးသော ပမာဏ ဖြစ်ရပါမည်။',
       };
     }
   } else if (!Number.isInteger(tx.quantity) || tx.quantity <= 0) {
@@ -237,7 +327,7 @@ export function applyTransactionToBalance(
   };
 }
 
-export function sortTransactionsChronologically(transactions: Transaction[]): Transaction[] {
+function sortTransactionsChronologically(transactions: Transaction[]): Transaction[] {
   return [...transactions].sort((a, b) => {
     const dateDiff = a.date.localeCompare(b.date);
     if (dateDiff !== 0) return dateDiff;
@@ -251,7 +341,7 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
   return [...transactions].sort((a, b) => {
     const dateDiff = b.date.localeCompare(a.date);
     if (dateDiff !== 0) return dateDiff;
-    const createdDiff = a.createdAt.localeCompare(b.createdAt);
+    const createdDiff = b.createdAt.localeCompare(a.createdAt);
     if (createdDiff !== 0) return createdDiff;
     return b.id.localeCompare(a.id);
   });

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertCircle, ArrowUpCircle, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, OutgoingUnit, Transaction } from '../types/inventory.ts';
 import {
+  MAX_QUANTITY,
   applyTransactionToBalance,
   formatDisplayDate,
   formatQuantityNumber,
@@ -42,8 +43,8 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
   const qty = Number(quantityStr);
   const allowsHalfCan = unit !== 'full_barrel';
   const isValidQty = allowsHalfCan
-    ? isHalfStepPositive(qty)
-    : Number.isInteger(qty) && qty > 0;
+    ? isHalfStepPositive(qty) && qty <= MAX_QUANTITY
+    : Number.isInteger(qty) && qty > 0 && qty <= MAX_QUANTITY;
   const normalizedQty = isValidQty ? roundHalf(qty) : qty;
   const currentBalance = balances[fuelType];
   const barrelTotalCans = getTotalBarrelCans(currentBalance);
@@ -322,11 +323,11 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
 
             <button
               type="submit"
-              disabled={Boolean(preview && !preview.ok)}
+              disabled={submitting || Boolean(preview && !preview.ok)}
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3 text-base font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <ArrowUpCircle className="h-5 w-5" />
-              <span>ဆီအထွက်စာရင်း သိမ်းဆည်းမည်</span>
+              <span>{submitting ? 'သိမ်းဆည်းနေပါသည်...' : 'ဆီအထွက်စာရင်း သိမ်းဆည်းမည်'}</span>
             </button>
           </div>
         </form>

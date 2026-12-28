@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, IncomingUnit, Transaction } from '../types/inventory.ts';
 import {
+  MAX_QUANTITY,
   applyTransactionToBalance,
   formatDisplayDate,
   getFuelLabel,
@@ -36,7 +37,7 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
   );
 
   const qty = Number(quantityStr);
-  const isValidQty = Number.isInteger(qty) && qty > 0;
+  const isValidQty = Number.isInteger(qty) && qty > 0 && qty <= MAX_QUANTITY;
   const currentBalance = balances[fuelType];
   const preview = isValidQty
     ? applyTransactionToBalance(currentBalance, {
@@ -126,7 +127,11 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
                   : 'border-red-200 bg-red-50 text-red-800'
               }`}
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
               <span>{feedback.message}</span>
             </div>
           )}
@@ -245,10 +250,11 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
 
             <button
               type="submit"
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-6 py-3 text-base font-bold text-white transition-colors hover:bg-emerald-700"
+              disabled={submitting}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-6 py-3 text-base font-bold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ArrowDownCircle className="h-5 w-5" />
-              <span>ဆီအဝင်စာရင်း သိမ်းဆည်းမည်</span>
+              <span>{submitting ? 'သိမ်းဆည်းနေပါသည်...' : 'ဆီအဝင်စာရင်း သိမ်းဆည်းမည်'}</span>
             </button>
           </div>
         </form>

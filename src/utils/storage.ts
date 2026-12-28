@@ -1,17 +1,11 @@
-import type {
-  AppSettings,
-  InventoryState,
-  Transaction,
-  TransactionType,
-  TransactionUnit,
-} from '../types/inventory.ts';
+import type { AppSettings, InventoryState, Transaction } from '../types/inventory.ts';
 import {
-  BARREL_TO_CAN,
+  MAX_BULK_TRANSACTIONS,
+  MAX_QUANTITY,
   createEmptyBalances,
   getTodayDateString,
-  isHalfStepPositive,
   recalculateInventory,
-  roundHalf,
+  validateTransactionFields,
 } from './inventoryEngine.ts';
 
 const STORAGE_KEY = 'fuel_barrel_inventory_v1';
@@ -25,7 +19,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
 };
 
-export function createInitialState(): InventoryState {
+function createInitialState(): InventoryState {
   return {
     transactions: [],
     balances: createEmptyBalances(),
@@ -67,11 +61,11 @@ export function sanitizeSettingsInput(raw: unknown): AppSettings {
         : DEFAULT_SETTINGS.depotName,
     lowStockAlertCans: {
       petrol:
-        Number.isFinite(petrolNum) && petrolNum >= 0 && petrolNum <= 1_000_000
+        Number.isFinite(petrolNum) && petrolNum >= 0 && petrolNum <= MAX_QUANTITY
           ? Math.floor(petrolNum)
           : DEFAULT_SETTINGS.lowStockAlertCans.petrol,
       diesel:
-        Number.isFinite(dieselNum) && dieselNum >= 0 && dieselNum <= 1_000_000
+        Number.isFinite(dieselNum) && dieselNum >= 0 && dieselNum <= MAX_QUANTITY
           ? Math.floor(dieselNum)
           : DEFAULT_SETTINGS.lowStockAlertCans.diesel,
     },
@@ -81,60 +75,20 @@ export function sanitizeSettingsInput(raw: unknown): AppSettings {
 export function sanitizeImportedTransactions(
   rawList: unknown[]
 ): { ok: true; transactions: Transaction[] } | { ok: false; error: string } {
-  if (rawList.length > 5000) {
-    return { ok: false, error: 'တစ်ကြိမ်လျှင် စာရင်းအများဆုံး ၅၀၀၀ ခုသာ တင်သွင်းနိုင်ပါသည်။' };
+  if (rawList.length > MAX_BULK_TRANSACTIONS) {
+    return {
+      ok: false,
+      error: `တစ်ကြိမ်လျှင် စာရင်းအများဆုံး ${MAX_BULK_TRANSACTIONS} ခုသာ တင်သွင်းနိုင်ပါသည်။`,
+    };
   }
 
   const sanitized: Transaction[] = [];
   for (const item of rawList) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) {
-      return { ok: false, error: 'စာရင်းမှတ်တမ်း ပုံစံ မမှန်ကန်ပါ။' };
+    const parsed = validateTransactionFields(item);
+    if (!parsed.ok) {
+      return { ok: false, error: parsed.error };
     }
     const r = item as Record<string, unknown>;
-    const type = r.type as TransactionType;
-    const date = typeof r.date === 'string' ? r.date.trim() : '';
-    const fuelType = r.fuelType;
-    const unit = r.unit as TransactionUnit;
-    const quantity = Number(r.quantity);
-    const party = typeof r.party === 'string' ? r.party.trim().slice(0, 300) : '';
-    const note = typeof r.note === 'string' ? r.note.trim().slice(0, 500) : '';
-
-    if (type !== 'incoming' && type !== 'outgoing' && type !== 'transfer') {
-      return { ok: false, error: 'စာရင်းအမျိုးအစား မမှန်ကန်ပါ။' };
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return { ok: false, error: 'ရက်စွဲ ပုံစံ မမှန်ကန်ပါ။' };
-    }
-    if (fuelType !== 'petrol' && fuelType !== 'diesel') {
-      return { ok: false, error: 'ဆီအမျိုးအစား မမှန်ကန်ပါ။' };
-    }
-    const allowHalfCan =
-      type === 'outgoing' && (unit === 'open_barrel' || unit === 'loose_can');
-    if (allowHalfCan) {
-      if (!isHalfStepPositive(quantity) || quantity > 1_000_000) {
-        return { ok: false, error: 'အရေအတွက် မမှန်ကန်ပါ။' };
-      }
-    } else if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 1_000_000) {
-      return { ok: false, error: 'အရေအတွက် မမှန်ကန်ပါ။' };
-    }
-    if (type === 'incoming' && unit !== 'barrel' && unit !== 'can') {
-      return { ok: false, error: 'ဆီအဝင် ယူနစ် မမှန်ကန်ပါ။' };
-    }
-    if (
-      type === 'outgoing' &&
-      unit !== 'full_barrel' &&
-      unit !== 'open_barrel' &&
-      unit !== 'loose_can'
-    ) {
-      return { ok: false, error: 'ဆီအထွက် ယူနစ် မမှန်ကန်ပါ။' };
-    }
-    if (type === 'transfer' && (unit !== 'can' || quantity > BARREL_TO_CAN)) {
-      return { ok: false, error: 'ပြောင်းထည့်စာရင်း အချက်အလက် မမှန်ကန်ပါ။' };
-    }
-    if ((type === 'incoming' || type === 'outgoing') && !party) {
-      return { ok: false, error: 'ပို့ဆောင်သူ / သုံးစွဲသူ အမည် ပါဝင်ရပါမည်။' };
-    }
-
     const id = typeof r.id === 'string' && UUID_REGEX.test(r.id) ? r.id : generateTransactionId();
     const createdAt =
       typeof r.createdAt === 'string' && !Number.isNaN(Date.parse(r.createdAt))
@@ -142,15 +96,9 @@ export function sanitizeImportedTransactions(
         : new Date().toISOString();
 
     sanitized.push({
+      ...parsed.data,
       id,
-      type,
-      date,
       createdAt,
-      fuelType,
-      unit,
-      quantity: roundHalf(quantity),
-      party: type === 'transfer' ? '' : party,
-      note,
     });
   }
 
@@ -164,9 +112,17 @@ export function loadInventoryState(): InventoryState {
       return createInitialState();
     }
     const parsed = JSON.parse(raw) as Partial<InventoryState>;
-    const transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
-    const recalc = recalculateInventory(transactions);
+    const rawTransactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+    const sanitized = sanitizeImportedTransactions(rawTransactions);
     const settings = sanitizeSettingsInput(parsed.settings);
+    if (!sanitized.ok) {
+      return {
+        transactions: [],
+        balances: createEmptyBalances(),
+        settings,
+      };
+    }
+    const recalc = recalculateInventory(sanitized.transactions);
 
     if (!recalc.ok) {
       return {

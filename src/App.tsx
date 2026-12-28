@@ -163,6 +163,35 @@ export default function App() {
     }
   }, [fetchCloudState]);
 
+  const sendLedgerRequest = useCallback(
+    async (
+      url: string,
+      options: RequestInit,
+      fallbackError: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch(url, options);
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          return { ok: false, error: fallbackError };
+        }
+        const data = (await res.json()) as {
+          ok?: boolean;
+          state?: InventoryState;
+          error?: string;
+        };
+        if (res.ok && data.ok && data.state) {
+          setState(data.state);
+          return { ok: true };
+        }
+        return { ok: false, error: data.error || fallbackError };
+      } catch {
+        return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
+      }
+    },
+    []
+  );
+
   const commitLocalTransactions = useCallback(
     (nextTransactions: Transaction[]): { ok: boolean; error?: string } => {
       const recalc = recalculateInventory(nextTransactions);
@@ -184,25 +213,15 @@ export default function App() {
       txInput: Omit<Transaction, 'id' | 'createdAt'>
     ): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
-        try {
-          const res = await fetch('/api/transactions', {
+        return sendLedgerRequest(
+          '/api/transactions',
+          {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(txInput),
-          });
-          const data = (await res.json()) as {
-            ok: boolean;
-            state?: InventoryState;
-            error?: string;
-          };
-          if (data.ok && data.state) {
-            setState(data.state);
-            return { ok: true };
-          }
-          return { ok: false, error: data.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
-        } catch {
-          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
-        }
+          },
+          'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။'
+        );
       }
 
       const newTx: Transaction = {
@@ -212,31 +231,21 @@ export default function App() {
       };
       return commitLocalTransactions([...stateRef.current.transactions, newTx]);
     },
-    [isCloudConnected, commitLocalTransactions]
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
 
   const handleUpdateTransaction = useCallback(
     async (updatedTx: Transaction): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
-        try {
-          const res = await fetch(`/api/transactions/${encodeURIComponent(updatedTx.id)}`, {
+        return sendLedgerRequest(
+          `/api/transactions/${encodeURIComponent(updatedTx.id)}`,
+          {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(updatedTx),
-          });
-          const data = (await res.json()) as {
-            ok: boolean;
-            state?: InventoryState;
-            error?: string;
-          };
-          if (data.ok && data.state) {
-            setState(data.state);
-            return { ok: true };
-          }
-          return { ok: false, error: data.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။' };
-        } catch {
-          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
-        }
+          },
+          'ပြင်ဆင်မှု မအောင်မြင်ပါ။'
+        );
       }
 
       const nextList = stateRef.current.transactions.map((t) =>
@@ -244,39 +253,27 @@ export default function App() {
       );
       return commitLocalTransactions(nextList);
     },
-    [isCloudConnected, commitLocalTransactions]
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
 
   const handleDeleteTransaction = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
-        try {
-          const res = await fetch(`/api/transactions/${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-          });
-          const data = (await res.json()) as {
-            ok: boolean;
-            state?: InventoryState;
-            error?: string;
-          };
-          if (data.ok && data.state) {
-            setState(data.state);
-            return { ok: true };
-          }
-          return { ok: false, error: data.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။' };
-        } catch {
-          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
-        }
+        return sendLedgerRequest(
+          `/api/transactions/${encodeURIComponent(id)}`,
+          { method: 'DELETE' },
+          'ဖျက်သိမ်း၍ မရနိုင်ပါ။'
+        );
       }
 
       const nextList = stateRef.current.transactions.filter((t) => t.id !== id);
       return commitLocalTransactions(nextList);
     },
-    [isCloudConnected, commitLocalTransactions]
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
 
   const handleUpdateSettings = useCallback(
-    async (settings: AppSettings): Promise<void> => {
+    async (settings: AppSettings): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
         try {
           const res = await fetch('/api/settings', {
@@ -284,13 +281,25 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(settings),
           });
-          const data = (await res.json()) as { ok: boolean; settings?: AppSettings };
-          if (data.ok && data.settings) {
-            setState((prev) => ({ ...prev, settings: data.settings! }));
-            return;
+          const contentType = res.headers.get('content-type') || '';
+          if (!contentType.includes('application/json')) {
+            return { ok: false, error: 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
           }
+          const data = (await res.json()) as {
+            ok?: boolean;
+            settings?: AppSettings;
+            error?: string;
+          };
+          if (res.ok && data.ok && data.settings) {
+            setState((prev) => ({ ...prev, settings: data.settings! }));
+            return { ok: true };
+          }
+          return {
+            ok: false,
+            error: data.error || 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။',
+          };
         } catch {
-          // Fallback to local update if offline
+          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
         }
       }
 
@@ -298,6 +307,7 @@ export default function App() {
         ...prev,
         settings,
       }));
+      return { ok: true };
     },
     [isCloudConnected]
   );
@@ -305,72 +315,53 @@ export default function App() {
   const handleImportTransactions = useCallback(
     async (txs: Transaction[]): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
-        try {
-          const res = await fetch('/api/transactions/bulk', {
+        return sendLedgerRequest(
+          '/api/transactions/bulk',
+          {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ mode: 'replace', transactions: txs }),
-          });
-          const data = (await res.json()) as {
-            ok: boolean;
-            state?: InventoryState;
-            error?: string;
-          };
-          if (data.ok && data.state) {
-            setState(data.state);
-            return { ok: true };
-          }
-          return { ok: false, error: data.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' };
-        } catch {
-          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
-        }
+          },
+          'တင်သွင်းမှု မအောင်မြင်ပါ။'
+        );
       }
 
       return commitLocalTransactions(txs);
     },
-    [isCloudConnected, commitLocalTransactions]
+    [isCloudConnected, sendLedgerRequest, commitLocalTransactions]
   );
 
-  const handleLoadSampleData = useCallback(async (): Promise<void> => {
+  const handleLoadSampleData = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const samples = createSampleTransactions();
     if (isCloudConnected) {
-      try {
-        const res = await fetch('/api/transactions/bulk', {
+      return sendLedgerRequest(
+        '/api/transactions/bulk',
+        {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mode: 'append', transactions: samples }),
-        });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return;
-        }
-      } catch {
-        // Fallback
-      }
+        },
+        'နမူနာစာရင်း ထည့်သွင်းမှု မအောင်မြင်ပါ။'
+      );
     }
-    commitLocalTransactions([...stateRef.current.transactions, ...samples]);
-  }, [isCloudConnected, commitLocalTransactions]);
+    return commitLocalTransactions([...stateRef.current.transactions, ...samples]);
+  }, [isCloudConnected, sendLedgerRequest, commitLocalTransactions]);
 
-  const handleClearAllData = useCallback(async (): Promise<void> => {
+  const handleClearAllData = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     if (isCloudConnected) {
-      try {
-        const res = await fetch('/api/transactions', { method: 'DELETE' });
-        const data = (await res.json()) as { ok: boolean; state?: InventoryState };
-        if (data.ok && data.state) {
-          setState(data.state);
-          return;
-        }
-      } catch {
-        // Fallback
-      }
+      return sendLedgerRequest(
+        '/api/transactions',
+        { method: 'DELETE' },
+        'စာရင်းအားလုံး ဖျက်သိမ်းမှု မအောင်မြင်ပါ။'
+      );
     }
     setState((prev) => ({
       ...prev,
       transactions: [],
       balances: createEmptyBalances(),
     }));
-  }, [isCloudConnected]);
+    return { ok: true };
+  }, [isCloudConnected, sendLedgerRequest]);
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">

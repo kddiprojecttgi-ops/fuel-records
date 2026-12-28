@@ -12,8 +12,8 @@ export type TransactionUnit = IncomingUnit | OutgoingUnit | TransferUnit;
 
 export interface FuelBalance {
   fullBarrels: number;
-  openBarrelRemaining: number; // 0..6 cans remaining in the opened barrel
-  looseCans: number; // >= 0 loose cans
+  openBarrelRemaining: number; // 0..6.5 cans remaining in the opened barrel (0.5 steps)
+  looseCans: number; // >= 0 loose cans (0.5 steps)
 }
 
 export interface AllBalances {

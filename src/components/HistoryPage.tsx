@@ -16,6 +16,8 @@ import type {
   TransactionType,
 } from '../types/inventory.ts';
 import {
+  BARREL_TO_CAN,
+  MAX_QUANTITY,
   formatDisplayDate,
   formatQuantityNumber,
   getFuelLabel,
@@ -45,6 +47,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editQuantityStr, setEditQuantityStr] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
 
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
@@ -100,20 +103,21 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       setEditError('ရက်စွဲ ရွေးချယ်ပေးပါ။');
       return;
     }
+    const editQty = Number(editQuantityStr);
     const editAllowsHalf =
       editingTx.type === 'outgoing' &&
       (editingTx.unit === 'open_barrel' || editingTx.unit === 'loose_can');
 
     if (editAllowsHalf) {
-      if (!isHalfStepPositive(editingTx.quantity)) {
+      if (!isHalfStepPositive(editQty) || editQty > MAX_QUANTITY) {
         setEditError('အရေအတွက်သည် 0.5 (ပုံးတစ်ဝက်) သို့မဟုတ် 0.5 စီတိုးသော ပမာဏ ဖြစ်ရပါမည်။');
         return;
       }
-    } else if (!Number.isInteger(editingTx.quantity) || editingTx.quantity <= 0) {
+    } else if (!Number.isSafeInteger(editQty) || editQty <= 0 || editQty > MAX_QUANTITY) {
       setEditError('အရေအတွက်သည် ၁ နှင့်အထက် ကိန်းပြည့်ဖြစ်ရပါမည်။');
       return;
     }
-    if (editingTx.type === 'transfer' && editingTx.quantity > 7) {
+    if (editingTx.type === 'transfer' && editQty > BARREL_TO_CAN) {
       setEditError('ပီပါမှ ပုံးသို့ တစ်ကြိမ်လျှင် ၁ မှ ၇ ပုံးအတွင်းသာ ပြောင်းထည့်နိုင်ပါသည်။');
       return;
     }
@@ -130,7 +134,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     try {
       const res = await onUpdateTransaction({
         ...editingTx,
-        quantity: roundHalf(editingTx.quantity),
+        quantity: roundHalf(editQty),
         party: editingTx.party.trim(),
         note: editingTx.note.trim(),
       });
@@ -336,6 +340,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                           type="button"
                           onClick={() => {
                             setEditError(null);
+                            setEditQuantityStr(formatQuantityNumber(tx.quantity));
                             setEditingTx({ ...tx });
                           }}
                           className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
@@ -458,11 +463,14 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                       value={editingTx.unit}
                       onChange={(e) => {
                         const nextUnit = e.target.value as OutgoingUnit;
-                        const nextQty =
-                          nextUnit === 'full_barrel'
-                            ? Math.max(1, Math.round(editingTx.quantity || 1))
-                            : editingTx.quantity;
-                        setEditingTx({ ...editingTx, unit: nextUnit, quantity: nextQty });
+                        if (nextUnit === 'full_barrel') {
+                          const parsed = Number(editQuantityStr);
+                          const snapped = String(Math.max(1, Math.round(parsed || 1)));
+                          setEditQuantityStr(snapped);
+                          setEditingTx({ ...editingTx, unit: nextUnit, quantity: Number(snapped) });
+                        } else {
+                          setEditingTx({ ...editingTx, unit: nextUnit });
+                        }
                       }}
                       className="mt-1 min-h-[42px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     >
@@ -492,7 +500,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     min={
                       editingTx.type === 'outgoing' && editingTx.unit !== 'full_barrel' ? 0.5 : 1
                     }
-                    max={editingTx.type === 'transfer' ? 7 : undefined}
+                    max={editingTx.type === 'transfer' ? BARREL_TO_CAN : undefined}
                     step={
                       editingTx.type === 'outgoing' && editingTx.unit !== 'full_barrel' ? 0.5 : 1
                     }
@@ -501,29 +509,30 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         ? 'decimal'
                         : 'numeric'
                     }
-                    value={Number.isFinite(editingTx.quantity) ? editingTx.quantity : ''}
-                    onChange={(e) =>
-                      setEditingTx({ ...editingTx, quantity: Number(e.target.value) })
-                    }
+                    value={editQuantityStr}
+                    onChange={(e) => setEditQuantityStr(e.target.value)}
                     className="font-mono-num mt-1 min-h-[42px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold"
                     required
                   />
                   {editingTx.type === 'outgoing' && editingTx.unit !== 'full_barrel' && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {[0.5, 1, 1.5, 2].map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => setEditingTx({ ...editingTx, quantity: val })}
-                          className={`font-mono-num rounded border px-2 py-0.5 text-xs font-semibold ${
-                            editingTx.quantity === val
-                              ? 'border-blue-600 bg-blue-600 text-white'
-                              : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          {val === 0.5 ? '0.5 (တစ်ဝက်)' : `${val} ပုံး`}
-                        </button>
-                      ))}
+                      {[0.5, 1, 1.5, 2].map((val) => {
+                        const valStr = String(val);
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setEditQuantityStr(valStr)}
+                            className={`font-mono-num rounded border px-2 py-0.5 text-xs font-semibold ${
+                              editQuantityStr.trim() === valStr
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {val === 0.5 ? '0.5 (တစ်ဝက်)' : `${val} ပုံး`}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -557,16 +566,18 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => setEditingTx(null)}
-                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   မလုပ်တော့ပါ
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  disabled={busy}
+                  className="min-h-[42px] rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  ပြင်ဆင်သိမ်းဆည်းမည်
+                  {busy ? 'သိမ်းဆည်းနေပါသည်...' : 'ပြင်ဆင်သိမ်းဆည်းမည်'}
                 </button>
               </div>
             </form>
@@ -598,17 +609,19 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             <div className="mt-5 flex justify-end gap-2.5">
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setDeletingTx(null)}
-                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 မဖျက်တော့ပါ
               </button>
               <button
                 type="button"
+                disabled={busy}
                 onClick={handleConfirmDelete}
-                className="min-h-[42px] rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                className="min-h-[42px] rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                အတည်ပြု ဖျက်သိမ်းမည်
+                {busy ? 'ဖျက်သိမ်းနေပါသည်...' : 'အတည်ပြု ဖျက်သိမ်းမည်'}
               </button>
             </div>
           </div>

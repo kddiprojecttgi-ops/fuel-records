@@ -200,11 +200,11 @@ export const TransferPage: React.FC<TransferPageProps> = ({
 
             <button
               type="submit"
-              disabled={!preview.ok}
+              disabled={submitting || !preview.ok}
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-base font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               <ArrowLeftRight className="h-5 w-5" />
-              <span>ပုံးသီးသန့်သို့ ပြောင်းထည့်မည်</span>
+              <span>{submitting ? 'ပြောင်းထည့်နေပါသည်...' : 'ပုံးသီးသန့်သို့ ပြောင်းထည့်မည်'}</span>
             </button>
           </div>
         </form>

@@ -29,10 +29,10 @@ interface SettingsPageProps {
   state: InventoryState;
   cloudStatus: CloudConnectionStatus;
   onRecheckCloud: () => Promise<void>;
-  onUpdateSettings: (settings: AppSettings) => Promise<void>;
+  onUpdateSettings: (settings: AppSettings) => Promise<{ ok: boolean; error?: string }>;
   onImportTransactions: (txs: Transaction[]) => Promise<{ ok: boolean; error?: string }>;
-  onLoadSampleData: () => Promise<void>;
-  onClearAllData: () => Promise<void>;
+  onLoadSampleData: () => Promise<{ ok: boolean; error?: string }>;
+  onClearAllData: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -55,13 +55,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSqlPreview, setShowSqlPreview] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sqlTimerRef = useRef<number | null>(null);
+  const envTimerRef = useRef<number | null>(null);
   const isCloudConnected =
     cloudStatus.configured && cloudStatus.schemaReady && !cloudStatus.error;
+
+  useEffect(() => {
+    return () => {
+      if (sqlTimerRef.current !== null) window.clearTimeout(sqlTimerRef.current);
+      if (envTimerRef.current !== null) window.clearTimeout(envTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setDepotName(state.settings.depotName);
@@ -71,23 +81,38 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setFeedback(null);
     const pNum = Math.max(0, Math.floor(Number(petrolThreshold) || 0));
     const dNum = Math.max(0, Math.floor(Number(dieselThreshold) || 0));
-    await onUpdateSettings({
-      depotName: depotName.trim() || 'ပင်မဆီဂိုဒေါင်',
-      lowStockAlertCans: {
-        petrol: pNum,
-        diesel: dNum,
-      },
-    });
-    setFeedback({ type: 'success', message: 'သတ်မှတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။' });
+    setBusy(true);
+    try {
+      const res = await onUpdateSettings({
+        depotName: depotName.trim() || 'ပင်မဆီဂိုဒေါင်',
+        lowStockAlertCans: {
+          petrol: pNum,
+          diesel: dNum,
+        },
+      });
+      if (res.ok) {
+        setFeedback({ type: 'success', message: 'သတ်မှတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။' });
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res.error || 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။',
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCopySql = async () => {
     try {
       await navigator.clipboard.writeText(schemaSql);
       setCopiedSql(true);
-      setTimeout(() => setCopiedSql(false), 2500);
+      if (sqlTimerRef.current !== null) window.clearTimeout(sqlTimerRef.current);
+      sqlTimerRef.current = window.setTimeout(() => setCopiedSql(false), 2500);
     } catch {
       setFeedback({
         type: 'error',
@@ -100,7 +125,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     try {
       await navigator.clipboard.writeText(varName);
       setCopiedKey(varName);
-      setTimeout(() => setCopiedKey(null), 2000);
+      if (envTimerRef.current !== null) window.clearTimeout(envTimerRef.current);
+      envTimerRef.current = window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // Ignore clipboard failure
     }
@@ -137,8 +163,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || busy) return;
     setFeedback(null);
+    setBusy(true);
     try {
       if (file.size > 2 * 1024 * 1024) {
         setFeedback({ type: 'error', message: 'ဖိုင်အရွယ်အစား 2MB ထက် မကျော်ရပါ။' });
@@ -160,16 +187,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       }
       const res = await onImportTransactions(sanitizedTxs.transactions);
       if (res.ok) {
+        let settingsError: string | undefined;
         if (parsed.settings && typeof parsed.settings === 'object') {
           const cleanSettings = sanitizeSettingsInput(parsed.settings);
-          await onUpdateSettings(cleanSettings);
-          setDepotName(cleanSettings.depotName);
-          setPetrolThreshold(String(cleanSettings.lowStockAlertCans.petrol));
-          setDieselThreshold(String(cleanSettings.lowStockAlertCans.diesel));
+          const settingsRes = await onUpdateSettings(cleanSettings);
+          if (settingsRes.ok) {
+            setDepotName(cleanSettings.depotName);
+            setPetrolThreshold(String(cleanSettings.lowStockAlertCans.petrol));
+            setDieselThreshold(String(cleanSettings.lowStockAlertCans.diesel));
+          } else {
+            settingsError = settingsRes.error;
+          }
         }
         setFeedback({
-          type: 'success',
-          message: `အရန်ဖိုင်မှ စာရင်း ${sanitizedTxs.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`,
+          type: settingsError ? 'error' : 'success',
+          message: settingsError
+            ? `စာရင်း ${sanitizedTxs.transactions.length} ခု တင်သွင်းပြီးသော်လည်း သတ်မှတ်ချက် သိမ်းဆည်းမှု မအောင်မြင်ပါ: ${settingsError}`
+            : `အရန်ဖိုင်မှ စာရင်း ${sanitizedTxs.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`,
         });
       } else {
         setFeedback({ type: 'error', message: res.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' });
@@ -177,6 +211,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     } catch {
       setFeedback({ type: 'error', message: 'JSON ဖိုင် ဖတ်ရှုရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
     } finally {
+      setBusy(false);
       e.target.value = '';
     }
   };
@@ -262,10 +297,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             <button
               type="submit"
-              className="flex min-h-[46px] items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              disabled={busy}
+              className="flex min-h-[46px] items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
-              <span>သတ်မှတ်ချက်များ သိမ်းဆည်းမည်</span>
+              <span>{busy ? 'သိမ်းဆည်းနေပါသည်...' : 'သတ်မှတ်ချက်များ သိမ်းဆည်းမည်'}</span>
             </button>
           </div>
         </form>
@@ -490,8 +526,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <button
             type="button"
+            disabled={busy}
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Upload className="h-4 w-4" />
             <span>အရန်ဖိုင်မှ ပြန်လည်တင်သွင်းရန်</span>
@@ -506,11 +543,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <button
             type="button"
+            disabled={busy}
             onClick={async () => {
-              await onLoadSampleData();
-              setFeedback({ type: 'success', message: 'နမူနာစာရင်းများ ထည့်သွင်းပြီးပါပြီ။' });
+              if (busy) return;
+              setFeedback(null);
+              setBusy(true);
+              try {
+                const res = await onLoadSampleData();
+                setFeedback(
+                  res.ok
+                    ? { type: 'success', message: 'နမူနာစာရင်းများ ထည့်သွင်းပြီးပါပြီ။' }
+                    : {
+                        type: 'error',
+                        message: res.error || 'နမူနာစာရင်း ထည့်သွင်းမှု မအောင်မြင်ပါ။',
+                      }
+                );
+              } finally {
+                setBusy(false);
+              }
             }}
-            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
+            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span>နမူနာစာရင်း ထည့်သွင်းရန်</span>
           </button>
@@ -518,8 +570,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           {!confirmClear ? (
             <button
               type="button"
+              disabled={busy}
               onClick={() => setConfirmClear(true)}
-              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Trash2 className="h-4 w-4" />
               <span>စာရင်းအားလုံး ဖျက်သိမ်းရန်</span>
@@ -530,19 +583,38 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <span className="text-xs font-semibold text-red-900">အားလုံးဖျက်မည်မှာ သေချာပါသလား။</span>
               <button
                 type="button"
+                disabled={busy}
                 onClick={async () => {
-                  await onClearAllData();
-                  setConfirmClear(false);
-                  setFeedback({ type: 'success', message: 'စာရင်းအားလုံးကို ရှင်းလင်းပြီးပါပြီ။' });
+                  if (busy) return;
+                  setFeedback(null);
+                  setBusy(true);
+                  try {
+                    const res = await onClearAllData();
+                    if (res.ok) {
+                      setConfirmClear(false);
+                      setFeedback({
+                        type: 'success',
+                        message: 'စာရင်းအားလုံးကို ရှင်းလင်းပြီးပါပြီ။',
+                      });
+                    } else {
+                      setFeedback({
+                        type: 'error',
+                        message: res.error || 'စာရင်းအားလုံး ဖျက်သိမ်းမှု မအောင်မြင်ပါ။',
+                      });
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
-                className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                အတည်ပြု ဖျက်မည်
+                {busy ? 'ဖျက်သိမ်းနေပါသည်...' : 'အတည်ပြု ဖျက်မည်'}
               </button>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setConfirmClear(false)}
-                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 မဖျက်တော့ပါ
               </button>
