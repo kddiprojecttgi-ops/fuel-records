@@ -122,46 +122,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
 
-        
-      {/* Combined Stock Buckets + Today's Movements */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအပြည့်</div>
-          <div className="font-mono-num mt-2 text-2xl font-bold text-slate-900">
-            {totalFullBarrels} <span className="text-sm font-medium text-slate-500">လုံး</span>
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-            <span>ဓာတ်ဆီ {balances.petrol.fullBarrels} လုံး</span>
-            <span aria-hidden="true">·</span>
-            <span>ဒီဇယ် {balances.diesel.fullBarrels} လုံး</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအဖွင့်</div>
-          <div className="font-mono-num mt-2 text-2xl font-bold text-blue-700">
-            {totalOpenBarrelCans} <span className="text-sm font-medium text-slate-500">ပုံးစာ</span>
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-            <span>ဓာတ်ဆီ {balances.petrol.openBarrelRemaining} ပုံးစာ</span>
-            <span aria-hidden="true">·</span>
-            <span>ဒီဇယ် {balances.diesel.openBarrelRemaining} ပုံးစာ</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:col-span-2 xl:col-span-1">
-          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပုံးသီးသန့်</div>
-          <div className="font-mono-num mt-2 text-2xl font-bold text-slate-900">
-            {totalLooseCans} <span className="text-sm font-medium text-slate-500">ပုံး</span>
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-            <span>ဓာတ်ဆီ {balances.petrol.looseCans} ပုံး</span>
-            <span aria-hidden="true">·</span>
-            <span>ဒီဇယ် {balances.diesel.looseCans} ပုံး</span>
-          </div>
-        </div>
-      </div>
-
         {recentTxs.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
@@ -241,6 +201,45 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Combined Stock Buckets + Today's Movements */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအပြည့်</div>
+          <div className="font-mono-num mt-2 text-2xl font-bold text-slate-900">
+            {totalFullBarrels} <span className="text-sm font-medium text-slate-500">လုံး</span>
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <span>ဓာတ်ဆီ {balances.petrol.fullBarrels} လုံး</span>
+            <span aria-hidden="true">·</span>
+            <span>ဒီဇယ် {balances.diesel.fullBarrels} လုံး</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပီပါအဖွင့်</div>
+          <div className="font-mono-num mt-2 text-2xl font-bold text-blue-700">
+            {totalOpenBarrelCans} <span className="text-sm font-medium text-slate-500">ပုံးစာ</span>
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <span>ဓာတ်ဆီ {balances.petrol.openBarrelRemaining} ပုံးစာ</span>
+            <span aria-hidden="true">·</span>
+            <span>ဒီဇယ် {balances.diesel.openBarrelRemaining} ပုံးစာ</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 sm:col-span-2 xl:col-span-1">
+          <div className="text-xs font-medium text-slate-500">စုစုပေါင်း ပုံးသီးသန့်</div>
+          <div className="font-mono-num mt-2 text-2xl font-bold text-slate-900">
+            {totalLooseCans} <span className="text-sm font-medium text-slate-500">ပုံး</span>
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <span>ဓာတ်ဆီ {balances.petrol.looseCans} ပုံး</span>
+            <span aria-hidden="true">·</span>
+            <span>ဒီဇယ် {balances.diesel.looseCans} ပုံး</span>
+          </div>
+        </div>
+      </div>     
     </div>
   );
 };
