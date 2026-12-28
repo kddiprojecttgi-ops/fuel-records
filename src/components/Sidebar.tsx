@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   ArrowDownCircle,
   ArrowLeftRight,
@@ -39,16 +39,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const handleSelect = (id: PageId) => {
     onNavigate(id);
     onCloseMobile();
   };
 
   const navContent = (
-    <div className="flex h-full flex-col bg-blue-950 text-blue-50">
-      <div className="flex items-center justify-between border-b border-blue-900/80 px-5 py-5">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5">
+    <div className="flex h-full flex-col bg-slate-50 text-slate-900">
+      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
             <img
               src="/pwa-192x192.png"
               alt="ဆီပုံးစာရင်း"
@@ -57,15 +66,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold text-white">ဆီပုံးစာရင်းစနစ်</div>
-            <div className="truncate text-xs text-blue-300">{depotName}</div>
+            <div className="truncate text-sm font-bold text-slate-900">ဆီပုံးစာရင်းစနစ်</div>
+            <div className="truncate text-xs text-slate-500">{depotName}</div>
           </div>
         </div>
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="မီနူးပိတ်ရန်"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-blue-200 hover:bg-blue-900 hover:text-white lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
@@ -80,24 +89,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`flex w-full min-h-[46px] items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
+              className={`flex min-h-[46px] w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-blue-600 text-white'
-                  : 'text-blue-100/85 hover:bg-blue-900/70 hover:text-white'
+                  : 'text-slate-700 hover:bg-slate-200/70 hover:text-slate-900'
               }`}
             >
-              <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-blue-300'}`} />
+              <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
               <span className="leading-snug">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="border-t border-blue-900/80 px-4 py-4 space-y-3">
+      <div className="space-y-3 border-t border-slate-200 px-4 py-4">
         <PWAInstallButton />
-        <div className="px-1 text-xs text-blue-300">
+        <div className="px-1 text-xs text-slate-600">
           <div>ပီပါ ၁ လုံး = ပုံး ၇ ပုံး</div>
-          <div className="mt-1 text-blue-400">ဓာတ်ဆီ · ဒီဇယ် သီးခြားစာရင်း</div>
+          <div className="mt-1 text-slate-500">ဓာတ်ဆီ · ဒီဇယ် သီးခြားစာရင်း</div>
         </div>
       </div>
     </div>
@@ -106,21 +115,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-[270px] shrink-0 border-r border-blue-900 lg:block">
+      <aside className="no-print hidden w-[270px] shrink-0 border-r border-slate-200 bg-slate-50 lg:block">
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
 
-      {/* Mobile / Tablet Drawer */}
-      {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-950/50"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-[280px] max-w-[85vw] shadow-xl">{navContent}</aside>
-        </div>
-      )}
+      {/* Mobile / Tablet Slide Drawer */}
+      <div
+        className={`no-print fixed inset-0 z-50 flex transition-[visibility] duration-300 lg:hidden ${
+          mobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
+        }`}
+        aria-hidden={!mobileOpen}
+      >
+        <div
+          className={`fixed inset-0 bg-slate-950/40 transition-opacity duration-300 ease-out ${
+            mobileOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+        <aside
+          className={`relative z-10 h-full w-[280px] max-w-[85vw] border-r border-slate-200 bg-slate-50 shadow-xl transition-transform duration-300 ease-out will-change-transform ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {navContent}
+        </aside>
+      </div>
     </>
   );
 };
