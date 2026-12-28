@@ -75,13 +75,10 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7"
-        >
+    <form
+      onSubmit={handleSubmit}
+      className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+    >
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <ArrowDownCircle className="h-5 w-5" />
@@ -233,8 +230,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
               <span>{submitting ? 'သိမ်းဆည်းနေပါသည်...' : 'ဆီအဝင်စာရင်း သိမ်းဆည်းမည်'}</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+    </form>
   );
 };

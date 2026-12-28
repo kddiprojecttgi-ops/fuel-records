@@ -13,13 +13,12 @@ import type {
 import {
   MAX_BULK_TRANSACTIONS,
   MAX_QUANTITY,
+  UUID_REGEX,
   createEmptyBalances,
   recalculateInventory,
   validateTransactionFields,
 } from '../src/utils/inventoryEngine.ts';
 import { DEFAULT_SETTINGS } from '../src/utils/storage.ts';
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_INTEGER_ERROR_MSG =
   'Supabase ဇယားတွင် 0.5 ပုံး (ဒသမ) ပမာဏ သိမ်းဆည်းနိုင်ရန် Settings စာမျက်နှာရှိ နောက်ဆုံး SQL Script ကို Supabase SQL Editor တွင် ထပ်မံ Run ပေးပါ။';
 
@@ -116,6 +115,43 @@ function mapDbRowToTransaction(row: DbTransactionRow): Transaction {
 }
 
 const validateTransactionInput = validateTransactionFields;
+
+function requireSupabase(res: Response): SupabaseClient | null {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
+    return null;
+  }
+  return supabase;
+}
+
+type LedgerMutationResult =
+  | { ok: true; state: InventoryState }
+  | { ok: false; status: number; error: string };
+
+async function withLedgerState(
+  supabase: SupabaseClient,
+  res: Response,
+  mutate: (current: InventoryState) => Promise<LedgerMutationResult>
+): Promise<void> {
+  const result = await withWriteLock<LedgerMutationResult>(async () => {
+    const current = await fetchStateFromSupabase(supabase);
+    if (!current.schemaReady || !current.state) {
+      return {
+        ok: false,
+        status: 503,
+        error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
+      };
+    }
+    return mutate(current.state);
+  });
+
+  if (!result.ok) {
+    res.status(result.status).json({ ok: false, error: result.error });
+    return;
+  }
+  res.json({ ok: true, state: result.state });
+}
 
 async function fetchStateFromSupabase(
   supabase: SupabaseClient,
@@ -406,11 +442,8 @@ export function createApiApp(): Express {
   });
 
   app.post('/api/transactions', async (req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
     const parsed = validateTransactionInput(req.body);
     if (!parsed.ok) {
@@ -418,42 +451,23 @@ export function createApiApp(): Express {
       return;
     }
 
-    const result = await withWriteLock(async () => {
-      const current = await fetchStateFromSupabase(supabase);
-      if (!current.schemaReady || !current.state) {
-        return {
-          ok: false as const,
-          status: 503,
-          error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
-        };
-      }
-
+    await withLedgerState(supabase, res, (current) => {
       const newTx: Transaction = {
         ...parsed.data,
         id: randomUUID(),
         createdAt: new Date().toISOString(),
       };
-
       return commitLedgerToSupabase(
         supabase,
-        [...current.state.transactions, newTx],
-        current.state.settings
+        [...current.transactions, newTx],
+        current.settings
       );
     });
-
-    if (!result.ok) {
-      res.status(result.status).json({ ok: false, error: result.error });
-      return;
-    }
-    res.json({ ok: true, state: result.state });
   });
 
   app.put('/api/transactions/:id', async (req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
     const id = req.params.id;
     if (!UUID_REGEX.test(id)) {
@@ -467,20 +481,11 @@ export function createApiApp(): Express {
       return;
     }
 
-    const result = await withWriteLock(async () => {
-      const current = await fetchStateFromSupabase(supabase);
-      if (!current.schemaReady || !current.state) {
-        return {
-          ok: false as const,
-          status: 503,
-          error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
-        };
-      }
-
-      const target = current.state.transactions.find((t) => t.id === id);
+    await withLedgerState(supabase, res, async (current) => {
+      const target = current.transactions.find((t) => t.id === id);
       if (!target) {
         return {
-          ok: false as const,
+          ok: false,
           status: 404,
           error: 'ပြင်ဆင်မည့် စာရင်းမှတ်တမ်းကို ရှာမတွေ့ပါ။',
         };
@@ -491,24 +496,14 @@ export function createApiApp(): Express {
         id: target.id,
         createdAt: target.createdAt,
       };
-      const nextList = current.state.transactions.map((t) => (t.id === id ? updatedTx : t));
-
-      return commitLedgerToSupabase(supabase, nextList, current.state.settings);
+      const nextList = current.transactions.map((t) => (t.id === id ? updatedTx : t));
+      return commitLedgerToSupabase(supabase, nextList, current.settings);
     });
-
-    if (!result.ok) {
-      res.status(result.status).json({ ok: false, error: result.error });
-      return;
-    }
-    res.json({ ok: true, state: result.state });
   });
 
   app.delete('/api/transactions/:id', async (req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
     const id = req.params.id;
     if (!UUID_REGEX.test(id)) {
@@ -516,42 +511,23 @@ export function createApiApp(): Express {
       return;
     }
 
-    const result = await withWriteLock(async () => {
-      const current = await fetchStateFromSupabase(supabase);
-      if (!current.schemaReady || !current.state) {
+    await withLedgerState(supabase, res, async (current) => {
+      if (!current.transactions.some((t) => t.id === id)) {
         return {
-          ok: false as const,
-          status: 503,
-          error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
-        };
-      }
-
-      const exists = current.state.transactions.some((t) => t.id === id);
-      if (!exists) {
-        return {
-          ok: false as const,
+          ok: false,
           status: 404,
           error: 'ဖျက်သိမ်းမည့် စာရင်းမှတ်တမ်းကို ရှာမတွေ့ပါ။',
         };
       }
 
-      const nextList = current.state.transactions.filter((t) => t.id !== id);
-      return commitLedgerToSupabase(supabase, nextList, current.state.settings);
+      const nextList = current.transactions.filter((t) => t.id !== id);
+      return commitLedgerToSupabase(supabase, nextList, current.settings);
     });
-
-    if (!result.ok) {
-      res.status(result.status).json({ ok: false, error: result.error });
-      return;
-    }
-    res.json({ ok: true, state: result.state });
   });
 
   app.post('/api/transactions/bulk', async (req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
       res.status(400).json({ ok: false, error: 'စာရင်းအချက်အလက် ပုံစံ မမှန်ကန်ပါ။' });
@@ -593,62 +569,25 @@ export function createApiApp(): Express {
       });
     }
 
-    const result = await withWriteLock(async () => {
-      const current = await fetchStateFromSupabase(supabase);
-      if (!current.schemaReady || !current.state) {
-        return {
-          ok: false as const,
-          status: 503,
-          error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
-        };
-      }
-
+    await withLedgerState(supabase, res, (current) => {
       const nextList =
-        mode === 'append'
-          ? [...current.state.transactions, ...validatedList]
-          : validatedList;
-      return commitLedgerToSupabase(supabase, nextList, current.state.settings);
+        mode === 'append' ? [...current.transactions, ...validatedList] : validatedList;
+      return commitLedgerToSupabase(supabase, nextList, current.settings);
     });
-
-    if (!result.ok) {
-      res.status(result.status).json({ ok: false, error: result.error });
-      return;
-    }
-    res.json({ ok: true, state: result.state });
   });
 
   app.delete('/api/transactions', async (_req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
-    const result = await withWriteLock(async () => {
-      const current = await fetchStateFromSupabase(supabase);
-      if (!current.schemaReady || !current.state) {
-        return {
-          ok: false as const,
-          status: 503,
-          error: current.error || 'Supabase ချိတ်ဆက်မှု အဆင်သင့်မဖြစ်သေးပါ။',
-        };
-      }
-      return commitLedgerToSupabase(supabase, [], current.state.settings);
-    });
-
-    if (!result.ok) {
-      res.status(result.status).json({ ok: false, error: result.error });
-      return;
-    }
-    res.json({ ok: true, state: result.state });
+    await withLedgerState(supabase, res, (current) =>
+      commitLedgerToSupabase(supabase, [], current.settings)
+    );
   });
 
   app.put('/api/settings', async (req, res) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      res.status(503).json({ ok: false, error: 'Supabase ချိတ်ဆက်ထားခြင်း မရှိသေးပါ။' });
-      return;
-    }
+    const supabase = requireSupabase(res);
+    if (!supabase) return;
 
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
       res.status(400).json({ ok: false, error: 'သတ်မှတ်ချက် အချက်အလက် ပုံစံ မမှန်ကန်ပါ။' });

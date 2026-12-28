@@ -151,26 +151,21 @@ export default function App() {
     }
   }, [fetchCloudState]);
 
-  const sendLedgerRequest = useCallback(
-    async (
+  const sendApiRequest = useCallback(
+    async <T extends { ok?: boolean; error?: string }>(
       url: string,
       options: RequestInit,
       fallbackError: string
-    ): Promise<{ ok: boolean; error?: string }> => {
+    ): Promise<{ ok: true; data: T } | { ok: false; error: string }> => {
       try {
         const res = await fetch(url, options);
         const contentType = res.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) {
           return { ok: false, error: fallbackError };
         }
-        const data = (await res.json()) as {
-          ok?: boolean;
-          state?: InventoryState;
-          error?: string;
-        };
-        if (res.ok && data.ok && data.state) {
-          setState(data.state);
-          return { ok: true };
+        const data = (await res.json()) as T;
+        if (res.ok && data.ok) {
+          return { ok: true, data };
         }
         return { ok: false, error: data.error || fallbackError };
       } catch {
@@ -178,6 +173,26 @@ export default function App() {
       }
     },
     []
+  );
+
+  const sendLedgerRequest = useCallback(
+    async (
+      url: string,
+      options: RequestInit,
+      fallbackError: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const res = await sendApiRequest<{ ok?: boolean; state?: InventoryState; error?: string }>(
+        url,
+        options,
+        fallbackError
+      );
+      if (res.ok && res.data.state) {
+        setState(res.data.state);
+        return { ok: true };
+      }
+      return { ok: false, error: res.ok ? fallbackError : res.error };
+    },
+    [sendApiRequest]
   );
 
   const commitLocalTransactions = useCallback(
@@ -263,41 +278,27 @@ export default function App() {
   const handleUpdateSettings = useCallback(
     async (settings: AppSettings): Promise<{ ok: boolean; error?: string }> => {
       if (isCloudConnected) {
-        try {
-          const res = await fetch('/api/settings', {
+        const fallbackError = 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။';
+        const res = await sendApiRequest<{ ok?: boolean; settings?: AppSettings; error?: string }>(
+          '/api/settings',
+          {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(settings),
-          });
-          const contentType = res.headers.get('content-type') || '';
-          if (!contentType.includes('application/json')) {
-            return { ok: false, error: 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' };
-          }
-          const data = (await res.json()) as {
-            ok?: boolean;
-            settings?: AppSettings;
-            error?: string;
-          };
-          if (res.ok && data.ok && data.settings) {
-            setState((prev) => ({ ...prev, settings: data.settings! }));
-            return { ok: true };
-          }
-          return {
-            ok: false,
-            error: data.error || 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။',
-          };
-        } catch {
-          return { ok: false, error: 'Supabase ဆာဗာသို့ ချိတ်ဆက်၍ မရနိုင်ပါ။' };
+          },
+          fallbackError
+        );
+        if (res.ok && res.data.settings) {
+          setState((prev) => ({ ...prev, settings: res.data.settings! }));
+          return { ok: true };
         }
+        return { ok: false, error: res.ok ? fallbackError : res.error };
       }
 
-      setState((prev) => ({
-        ...prev,
-        settings,
-      }));
+      setState((prev) => ({ ...prev, settings }));
       return { ok: true };
     },
-    [isCloudConnected]
+    [isCloudConnected, sendApiRequest]
   );
 
   const handleImportTransactions = useCallback(

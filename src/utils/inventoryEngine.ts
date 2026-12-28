@@ -10,6 +10,7 @@ import type {
 export const BARREL_TO_CAN = 7;
 export const MAX_QUANTITY = 1_000_000;
 export const MAX_BULK_TRANSACTIONS = 5000;
+export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const EMPTY_FUEL_BALANCE: FuelBalance = {
   fullBarrels: 0,
@@ -34,7 +35,7 @@ export function formatQuantityNumber(value: number): string {
   return Number.isInteger(clean) ? String(clean) : clean.toFixed(1);
 }
 
-export function isValidDateString(dateStr: string): boolean {
+function isValidDateString(dateStr: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
   const [y, m, d] = dateStr.split('-').map(Number);
   const parsed = new Date(Date.UTC(y, m - 1, d));
@@ -176,6 +177,17 @@ function getTotalBarrelCans(balance: FuelBalance): number {
   return roundHalf(balance.fullBarrels * BARREL_TO_CAN + balance.openBarrelRemaining);
 }
 
+function deductFromBarrels(balance: FuelBalance, qty: number): void {
+  if (balance.openBarrelRemaining >= qty) {
+    balance.openBarrelRemaining = roundHalf(balance.openBarrelRemaining - qty);
+    return;
+  }
+  const remainingNeed = roundHalf(qty - balance.openBarrelRemaining);
+  const barrelsToOpen = Math.ceil(remainingNeed / BARREL_TO_CAN);
+  balance.fullBarrels -= barrelsToOpen;
+  balance.openBarrelRemaining = roundHalf(barrelsToOpen * BARREL_TO_CAN - remainingNeed);
+}
+
 export function getTodayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -255,14 +267,7 @@ export function applyTransactionToBalance(
       };
     }
 
-    if (next.openBarrelRemaining >= qty) {
-      next.openBarrelRemaining = roundHalf(next.openBarrelRemaining - qty);
-    } else {
-      const remainingNeed = roundHalf(qty - next.openBarrelRemaining);
-      const barrelsToOpen = Math.ceil(remainingNeed / BARREL_TO_CAN);
-      next.fullBarrels -= barrelsToOpen;
-      next.openBarrelRemaining = roundHalf(barrelsToOpen * BARREL_TO_CAN - remainingNeed);
-    }
+    deductFromBarrels(next, qty);
     next.looseCans = roundHalf(next.looseCans + qty);
     return { ok: true, balance: next };
   }
@@ -289,14 +294,7 @@ export function applyTransactionToBalance(
         error: `${fuelName} ပီပါထဲတွင် လက်ကျန် မလုံလောက်ပါ (စုစုပေါင်း ${formatQuantityNumber(availableInBarrels)} ပုံးစာသာ ရှိပါသည်)။`,
       };
     }
-    if (next.openBarrelRemaining >= qty) {
-      next.openBarrelRemaining = roundHalf(next.openBarrelRemaining - qty);
-    } else {
-      const remainingNeed = roundHalf(qty - next.openBarrelRemaining);
-      const barrelsToOpen = Math.ceil(remainingNeed / BARREL_TO_CAN);
-      next.fullBarrels -= barrelsToOpen;
-      next.openBarrelRemaining = roundHalf(barrelsToOpen * BARREL_TO_CAN - remainingNeed);
-    }
+    deductFromBarrels(next, qty);
     return { ok: true, balance: next };
   }
 
@@ -319,24 +317,20 @@ export function applyTransactionToBalance(
   };
 }
 
+function compareTransactionsAsc(a: Transaction, b: Transaction): number {
+  const dateDiff = a.date.localeCompare(b.date);
+  if (dateDiff !== 0) return dateDiff;
+  const createdDiff = a.createdAt.localeCompare(b.createdAt);
+  if (createdDiff !== 0) return createdDiff;
+  return a.id.localeCompare(b.id);
+}
+
 function sortTransactionsChronologically(transactions: Transaction[]): Transaction[] {
-  return [...transactions].sort((a, b) => {
-    const dateDiff = a.date.localeCompare(b.date);
-    if (dateDiff !== 0) return dateDiff;
-    const createdDiff = a.createdAt.localeCompare(b.createdAt);
-    if (createdDiff !== 0) return createdDiff;
-    return a.id.localeCompare(b.id);
-  });
+  return [...transactions].sort(compareTransactionsAsc);
 }
 
 export function sortTransactionsNewestFirst(transactions: Transaction[]): Transaction[] {
-  return [...transactions].sort((a, b) => {
-    const dateDiff = b.date.localeCompare(a.date);
-    if (dateDiff !== 0) return dateDiff;
-    const createdDiff = b.createdAt.localeCompare(a.createdAt);
-    if (createdDiff !== 0) return createdDiff;
-    return b.id.localeCompare(a.id);
-  });
+  return [...transactions].sort((a, b) => compareTransactionsAsc(b, a));
 }
 
 export interface RecalculateResult {

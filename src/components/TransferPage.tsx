@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, ArrowLeftRight, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
+  formatQuantityNumber,
   getFuelLabel,
   getTodayDateString,
   previewTransfer,
@@ -64,12 +65,10 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7"
-        >
+    <form
+      onSubmit={handleSubmit}
+      className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+    >
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
               <ArrowLeftRight className="h-5 w-5" />
@@ -138,6 +137,16 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+              <span className="font-medium text-slate-600">
+                {getFuelLabel(fuelType)} လက်ရှိပီပါလက်ကျန်
+              </span>
+              <span className="font-mono-num font-bold text-slate-900">
+                ပီပါအပြည့် {currentBalance.fullBarrels} လုံး · အဖွင့်{' '}
+                {formatQuantityNumber(currentBalance.openBarrelRemaining)} ပုံးစာ
+              </span>
+            </div>
+
             <div>
               <span className="block text-sm font-semibold text-slate-700">
                 ပြောင်းထည့်မည့် ပုံးအရေအတွက်
@@ -173,6 +182,13 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
               />
             </div>
 
+            {!preview.ok && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span>{preview.error}</span>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting || !preview.ok}
@@ -182,8 +198,6 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
               <span>{submitting ? 'ပြောင်းထည့်နေပါသည်...' : 'ပုံးသီးသန့်သို့ ပြောင်းထည့်မည်'}</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+    </form>
   );
 };

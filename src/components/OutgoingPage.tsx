@@ -93,12 +93,10 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({ balances, onAddTrans
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-7"
-        >
+    <form
+      onSubmit={handleSubmit}
+      className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+    >
           <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-700">
               <ArrowUpCircle className="h-5 w-5" />
@@ -249,6 +247,13 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({ balances, onAddTrans
               />
             </div>
 
+            {preview && !preview.ok && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span>{preview.error}</span>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting || Boolean(preview && !preview.ok)}
@@ -258,8 +263,6 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({ balances, onAddTrans
               <span>{submitting ? 'သိမ်းဆည်းနေပါသည်...' : 'ဆီအထွက်စာရင်း သိမ်းဆည်းမည်'}</span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+    </form>
   );
 };

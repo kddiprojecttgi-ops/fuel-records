@@ -2,6 +2,7 @@ import type { AppSettings, InventoryState, Transaction } from '../types/inventor
 import {
   MAX_BULK_TRANSACTIONS,
   MAX_QUANTITY,
+  UUID_REGEX,
   createEmptyBalances,
   getTodayDateString,
   recalculateInventory,
@@ -9,7 +10,6 @@ import {
 } from './inventoryEngine.ts';
 
 const STORAGE_KEY = 'fuel_barrel_inventory_v1';
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   depotName: 'ပင်မဆီဂိုဒေါင်',
@@ -19,11 +19,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
 };
 
-function createInitialState(): InventoryState {
+function createInitialState(settings?: AppSettings): InventoryState {
   return {
     transactions: [],
     balances: createEmptyBalances(),
-    settings: { ...DEFAULT_SETTINGS, lowStockAlertCans: { ...DEFAULT_SETTINGS.lowStockAlertCans } },
+    settings: settings ?? {
+      ...DEFAULT_SETTINGS,
+      lowStockAlertCans: { ...DEFAULT_SETTINGS.lowStockAlertCans },
+    },
   };
 }
 
@@ -116,20 +119,12 @@ export function loadInventoryState(): InventoryState {
     const sanitized = sanitizeImportedTransactions(rawTransactions);
     const settings = sanitizeSettingsInput(parsed.settings);
     if (!sanitized.ok) {
-      return {
-        transactions: [],
-        balances: createEmptyBalances(),
-        settings,
-      };
+      return createInitialState(settings);
     }
     const recalc = recalculateInventory(sanitized.transactions);
 
     if (!recalc.ok) {
-      return {
-        transactions: [],
-        balances: createEmptyBalances(),
-        settings,
-      };
+      return createInitialState(settings);
     }
 
     return {
