@@ -407,7 +407,7 @@ export default function App() {
                 {reloadState.active ? (
                   <span className="font-mono-num">{reloadState.percent}%</span>
                 ) : (
-                  'စာမျက်နှာပြန်တင်ရန်'
+                  'Reload'
                 )}
               </span>
             </button>
@@ -424,7 +424,7 @@ export default function App() {
                   </div>
                   <div>
                     <div className="text-sm font-bold text-slate-900">
-                      စာမျက်နှာ ပြန်လည်တင်နေပါသည်
+                      ပြန်လည်စတင်နေပါသည်
                     </div>
                     <div className="text-xs text-slate-500">
                       စာရင်းအချက်အလက်များ စစ်ဆေးနေပါသည်...
