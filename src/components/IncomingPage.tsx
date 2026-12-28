@@ -113,9 +113,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">ဆီအဝင်စာရင်း သွင်းရန်</h2>
-              <p className="text-xs text-slate-500">
-                လာပို့သော ဓာတ်ဆီ / ဒီဇယ် ပီပါနှင့် ပုံးအဝင်များကို မှတ်တမ်းတင်ပါ
-              </p>
             </div>
           </div>
 
@@ -186,7 +183,7 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
                         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    ပီပါ (၇ ပုံးစာ)
+                    ပီပါ
                   </button>
                   <button
                     type="button"
@@ -197,7 +194,7 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
                         : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    ပုံးသီးသန့်
+                    ပုံး
                   </button>
                 </div>
               </div>
@@ -228,7 +225,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
                 type="text"
                 value={party}
                 onChange={(e) => setParty(e.target.value)}
-                placeholder="ဥပမာ - ရန်ကုန်ပင်မဆီဖြန့်ဖြူးရေး / ဦးမောင်မောင်"
                 className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 required
               />
@@ -236,14 +232,14 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
 
             <div>
               <label htmlFor="in-note" className="block text-sm font-semibold text-slate-700">
-                မှတ်ချက် (မထည့်လည်းရသည်)
+                မှတ်ချက်
               </label>
               <textarea
                 id="in-note"
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="လိုအပ်သော မှတ်ချက်များ ထည့်သွင်းနိုင်ပါသည်"
+                placeholder="မထည့်လည်းရသည်"
                 className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
               />
             </div>
@@ -258,77 +254,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
             </button>
           </div>
         </form>
-
-        {/* Live Balance Preview */}
-        <div className="space-y-5 lg:col-span-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-            <h3 className="text-base font-bold text-slate-900">
-              {getFuelLabel(fuelType)} လက်ကျန် ကြိုတင်တွက်ချက်မှု
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              သိမ်းဆည်းလိုက်ပါက လက်ကျန်စာရင်း အလိုအလျောက် တိုးလာမည်ဖြစ်ပါသည်
-            </p>
-
-            <div className="mt-5 space-y-4">
-              <BalanceSnapshotBox title="လက်ရှိလက်ကျန်" balance={currentBalance} tone="neutral" />
-
-              {preview?.ok && (
-                <BalanceSnapshotBox
-                  title={`သိမ်းဆည်းပြီးနောက် လက်ကျန် (+${qty} ${unit === 'barrel' ? 'ပီပါ' : 'ပုံး'})`}
-                  balance={preview.balance}
-                  tone="emerald"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Incoming Table */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h3 className="text-base font-bold text-slate-900">မကြာသေးမီက ဆီအဝင်စာရင်းများ</h3>
-        </div>
-        {recentIncoming.length === 0 ? (
-          <div className="px-5 py-8 text-center text-sm text-slate-500">
-            ဆီအဝင်မှတ်တမ်း မရှိသေးပါ။
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="px-5 py-3">ရက်စွဲ</th>
-                  <th className="px-5 py-3">ဆီအမျိုးအစား</th>
-                  <th className="px-5 py-3">ပီပါ / ပုံး</th>
-                  <th className="px-5 py-3 text-right">အရေအတွက်</th>
-                  <th className="px-5 py-3">ပို့ဆောင်သူ</th>
-                  <th className="px-5 py-3">မှတ်ချက်</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recentIncoming.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50">
-                    <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-slate-700">
-                      {formatDisplayDate(tx.date)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 font-semibold text-slate-900">
-                      {getFuelLabel(tx.fuelType)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-emerald-700 font-medium">
-                      {getUnitLabel('incoming', tx.unit)}
-                    </td>
-                    <td className="font-mono-num whitespace-nowrap px-5 py-3.5 text-right font-bold text-emerald-700">
-                      +{tx.quantity}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-700">{tx.party || '-'}</td>
-                    <td className="px-5 py-3.5 text-slate-500">{tx.note || '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );
