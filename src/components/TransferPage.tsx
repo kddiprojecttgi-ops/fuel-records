@@ -1,31 +1,20 @@
-import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeftRight, ArrowRight, CheckCircle2, Info } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, ArrowLeftRight, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
-  BARREL_TO_CAN,
-  formatDisplayDate,
-  formatQuantityNumber,
   getFuelLabel,
-  getRecentTransactions,
   getTodayDateString,
-  getTotalEquivalentCans,
   previewTransfer,
 } from '../utils/inventoryEngine.ts';
-import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface TransferPageProps {
   balances: AllBalances;
-  transactions: Transaction[];
   onAddTransaction: (
     tx: Omit<Transaction, 'id' | 'createdAt'>
   ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export const TransferPage: React.FC<TransferPageProps> = ({
-  balances,
-  transactions,
-  onAddTransaction,
-}) => {
+export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTransaction }) => {
   const [date, setDate] = useState(getTodayDateString());
   const [fuelType, setFuelType] = useState<FuelType>('petrol');
   const [cans, setCans] = useState<number>(1);
@@ -37,11 +26,6 @@ export const TransferPage: React.FC<TransferPageProps> = ({
 
   const currentBalance = balances[fuelType];
   const preview = previewTransfer(currentBalance, fuelType, cans);
-
-  const recentTransfers = useMemo(
-    () => getRecentTransactions(transactions, 8, 'transfer'),
-    [transactions]
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

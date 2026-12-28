@@ -1,30 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
-import type { AllBalances, FuelType, IncomingUnit, Transaction } from '../types/inventory.ts';
+import type { FuelType, IncomingUnit, Transaction } from '../types/inventory.ts';
 import {
   MAX_QUANTITY,
-  applyTransactionToBalance,
-  formatDisplayDate,
   getFuelLabel,
-  getRecentTransactions,
   getTodayDateString,
   getUnitLabel,
 } from '../utils/inventoryEngine.ts';
-import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface IncomingPageProps {
-  balances: AllBalances;
-  transactions: Transaction[];
   onAddTransaction: (
     tx: Omit<Transaction, 'id' | 'createdAt'>
   ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export const IncomingPage: React.FC<IncomingPageProps> = ({
-  balances,
-  transactions,
-  onAddTransaction,
-}) => {
+export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) => {
   const [date, setDate] = useState(getTodayDateString());
   const [fuelType, setFuelType] = useState<FuelType>('petrol');
   const [unit, setUnit] = useState<IncomingUnit>('barrel');
@@ -38,21 +28,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({
 
   const qty = Number(quantityStr);
   const isValidQty = Number.isInteger(qty) && qty > 0 && qty <= MAX_QUANTITY;
-  const currentBalance = balances[fuelType];
-  const preview = isValidQty
-    ? applyTransactionToBalance(currentBalance, {
-        type: 'incoming',
-        fuelType,
-        unit,
-        quantity: qty,
-        date,
-      })
-    : null;
-
-  const recentIncoming = useMemo(
-    () => getRecentTransactions(transactions, 8, 'incoming'),
-    [transactions]
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

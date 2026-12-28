@@ -462,23 +462,17 @@ export default function App() {
           {activePage !== 'dashboard' && (
             <Suspense fallback={<PageLoader />}>
               {activePage === 'incoming' && (
-                <IncomingPage
-                  balances={state.balances}
-                  transactions={state.transactions}
-                  onAddTransaction={handleAddTransaction}
-                />
+                <IncomingPage onAddTransaction={handleAddTransaction} />
               )}
               {activePage === 'outgoing' && (
                 <OutgoingPage
                   balances={state.balances}
-                  transactions={state.transactions}
                   onAddTransaction={handleAddTransaction}
                 />
               )}
               {activePage === 'transfer' && (
                 <TransferPage
                   balances={state.balances}
-                  transactions={state.transactions}
                   onAddTransaction={handleAddTransaction}
                 />
               )}

@@ -1,33 +1,24 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, ArrowUpCircle, CheckCircle2 } from 'lucide-react';
 import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
   MAX_QUANTITY,
   applyTransactionToBalance,
-  formatDisplayDate,
   formatQuantityNumber,
   getFuelLabel,
-  getRecentTransactions,
   getTodayDateString,
-  getUnitLabel,
   isHalfStepPositive,
   roundHalf,
 } from '../utils/inventoryEngine.ts';
-import { BalanceSnapshotBox } from './BalanceSnapshotBox.tsx';
 
 interface OutgoingPageProps {
   balances: AllBalances;
-  transactions: Transaction[];
   onAddTransaction: (
     tx: Omit<Transaction, 'id' | 'createdAt'>
   ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export const OutgoingPage: React.FC<OutgoingPageProps> = ({
-  balances,
-  transactions,
-  onAddTransaction,
-}) => {
+export const OutgoingPage: React.FC<OutgoingPageProps> = ({ balances, onAddTransaction }) => {
   const [date, setDate] = useState(getTodayDateString());
   const [fuelType, setFuelType] = useState<FuelType>('petrol');
   const [quantityStr, setQuantityStr] = useState('1');
@@ -52,11 +43,6 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({
         date,
       })
     : null;
-
-  const recentOutgoing = useMemo(
-    () => getRecentTransactions(transactions, 8, 'outgoing'),
-    [transactions]
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -14,7 +14,6 @@ import {
   getFuelLabel,
   getTransactionTypeLabel,
   getUnitLabel,
-  roundHalf,
   sortTransactionsNewestFirst,
 } from '../utils/inventoryEngine.ts';
 import { BalanceCard } from './BalanceCard.tsx';
@@ -56,12 +55,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onLoadSampleData,
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
-
-  const totalFullBarrels = balances.petrol.fullBarrels + balances.diesel.fullBarrels;
-  const totalOpenBarrelCans = roundHalf(
-    balances.petrol.openBarrelRemaining + balances.diesel.openBarrelRemaining
-  );
-  const totalLooseCans = roundHalf(balances.petrol.looseCans + balances.diesel.looseCans);
 
   const sortedTxs = useMemo(() => sortTransactionsNewestFirst(transactions), [transactions]);
   const totalPages = Math.max(1, Math.ceil(sortedTxs.length / ROWS_PER_PAGE));
