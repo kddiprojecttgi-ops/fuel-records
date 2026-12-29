@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeftRight, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight } from 'lucide-react';
 import type { AllBalances, FuelType, Transaction } from '../types/inventory.ts';
 import {
   formatQuantityNumber,
@@ -7,6 +7,7 @@ import {
   getTodayDateString,
   previewTransfer,
 } from '../utils/inventoryEngine.ts';
+import { useToast } from './Toast.tsx';
 
 interface TransferPageProps {
   balances: AllBalances;
@@ -21,9 +22,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
   const [cans, setCans] = useState<number>(1);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
+  const { showToast } = useToast();
 
   const currentBalance = balances[fuelType];
   const preview = previewTransfer(currentBalance, fuelType, cans);
@@ -31,10 +30,9 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setFeedback(null);
 
     if (!date) {
-      setFeedback({ type: 'error', message: 'ရက်စွဲ ရွေးချယ်ပေးပါ။' });
+      showToast('error', 'ရက်စွဲ ရွေးချယ်ပေးပါ။');
       return;
     }
 
@@ -51,13 +49,13 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
       });
 
       if (res.ok) {
-        setFeedback({
-          type: 'success',
-          message: `${getFuelLabel(fuelType)} ပီပါမှ ပုံးသီးသန့်သို့ ${cans} ပုံး ပြောင်းထည့်ပြီးပါပြီ။`,
-        });
+        showToast(
+          'success',
+          `${getFuelLabel(fuelType)} ပီပါမှ ပုံးသီးသန့်သို့ ${cans} ပုံး ပြောင်းထည့်ပြီးပါပြီ။`
+        );
         setNote('');
       } else {
-        setFeedback({ type: 'error', message: res.error || 'ပြောင်းထည့်ရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+        showToast('error', res.error || 'ပြောင်းထည့်ရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။');
       }
     } finally {
       setSubmitting(false);
@@ -77,23 +75,6 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
               <h2 className="text-lg font-bold text-slate-900">ပီပါမှ ပုံးသို့ ပြောင်းထည့်ခြင်း</h2>
             </div>
           </div>
-
-          {feedback && (
-            <div
-              className={`mt-4 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm font-medium ${
-                feedback.type === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-red-200 bg-red-50 text-red-800'
-              }`}
-            >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
 
           <div className="mt-5 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

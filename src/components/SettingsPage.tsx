@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   ChevronDown,
   Copy,
   Database,
@@ -16,8 +15,8 @@ import {
 } from 'lucide-react';
 import schemaSql from '../../supabase/schema.sql?raw';
 import type { AppSettings, InventoryState, Transaction } from '../types/inventory.ts';
-import { BARREL_TO_CAN } from '../utils/inventoryEngine.ts';
 import { sanitizeImportedTransactions, sanitizeSettingsInput } from '../utils/storage.ts';
+import { useToast } from './Toast.tsx';
 
 export interface CloudConnectionStatus {
   loading: boolean;
@@ -64,9 +63,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSqlPreview, setShowSqlPreview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
+  const { showToast } = useToast();
 
   const toggleSection = (key: keyof typeof openSections) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -94,7 +91,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    setFeedback(null);
     const pNum = Math.max(0, Math.floor(Number(petrolThreshold) || 0));
     const dNum = Math.max(0, Math.floor(Number(dieselThreshold) || 0));
     setBusy(true);
@@ -107,12 +103,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         },
       });
       if (res.ok) {
-        setFeedback({ type: 'success', message: 'သတ်မှတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။' });
+        showToast('success', 'သတ်မှတ်ချက်များကို သိမ်းဆည်းပြီးပါပြီ။');
       } else {
-        setFeedback({
-          type: 'error',
-          message: res.error || 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။',
-        });
+        showToast('error', res.error || 'သတ်မှတ်ချက်များ သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။');
       }
     } finally {
       setBusy(false);
@@ -126,10 +119,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       if (sqlTimerRef.current !== null) window.clearTimeout(sqlTimerRef.current);
       sqlTimerRef.current = window.setTimeout(() => setCopiedSql(false), 2500);
     } catch {
-      setFeedback({
-        type: 'error',
-        message: 'Clipboard သို့ ကူးယူ၍ မရနိုင်ပါ။ SQL ဖိုင်ကို ဒေါင်းလုဒ်ဆွဲ၍ အသုံးပြုနိုင်ပါသည်။',
-      });
+      showToast(
+        'error',
+        'Clipboard သို့ ကူးယူ၍ မရနိုင်ပါ။ SQL ဖိုင်ကို ဒေါင်းလုဒ်ဆွဲ၍ အသုံးပြုနိုင်ပါသည်။'
+      );
     }
   };
 
@@ -176,11 +169,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || busy) return;
-    setFeedback(null);
     setBusy(true);
     try {
       if (file.size > 2 * 1024 * 1024) {
-        setFeedback({ type: 'error', message: 'ဖိုင်အရွယ်အစား 2MB ထက် မကျော်ရပါ။' });
+        showToast('error', 'ဖိုင်အရွယ်အစား 2MB ထက် မကျော်ရပါ။');
         return;
       }
       const text = await file.text();
@@ -189,12 +181,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         settings?: unknown;
       };
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
-        setFeedback({ type: 'error', message: 'ဖိုင်ပုံစံ မမှန်ကန်ပါ။' });
+        showToast('error', 'ဖိုင်ပုံစံ မမှန်ကန်ပါ။');
         return;
       }
       const sanitizedTxs = sanitizeImportedTransactions(parsed.transactions);
       if (!sanitizedTxs.ok) {
-        setFeedback({ type: 'error', message: sanitizedTxs.error });
+        showToast('error', sanitizedTxs.error);
         return;
       }
       const res = await onImportTransactions(sanitizedTxs.transactions);
@@ -211,17 +203,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             settingsError = settingsRes.error;
           }
         }
-        setFeedback({
-          type: settingsError ? 'error' : 'success',
-          message: settingsError
+        showToast(
+          settingsError ? 'error' : 'success',
+          settingsError
             ? `စာရင်း ${sanitizedTxs.transactions.length} ခု တင်သွင်းပြီးသော်လည်း သတ်မှတ်ချက် သိမ်းဆည်းမှု မအောင်မြင်ပါ: ${settingsError}`
-            : `အရန်ဖိုင်မှ စာရင်း ${sanitizedTxs.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`,
-        });
+            : `အရန်ဖိုင်မှ စာရင်း ${sanitizedTxs.transactions.length} ခုကို ပြန်လည်တင်သွင်းပြီးပါပြီ။`
+        );
       } else {
-        setFeedback({ type: 'error', message: res.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။' });
+        showToast('error', res.error || 'တင်သွင်းမှု မအောင်မြင်ပါ။');
       }
     } catch {
-      setFeedback({ type: 'error', message: 'JSON ဖိုင် ဖတ်ရှုရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+      showToast('error', 'JSON ဖိုင် ဖတ်ရှုရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။');
     } finally {
       setBusy(false);
       e.target.value = '';
@@ -230,18 +222,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="space-y-4">
-      {feedback && (
-        <div
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-medium ${
-            feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-800'
-          }`}
-        >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{feedback.message}</span>
-        </div>
-      )}
 
       {/* General Settings */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -618,18 +598,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 disabled={busy}
                 onClick={async () => {
                   if (busy) return;
-                  setFeedback(null);
                   setBusy(true);
                   try {
                     const res = await onLoadSampleData();
-                    setFeedback(
-                      res.ok
-                        ? { type: 'success', message: 'နမူနာစာရင်းများ ထည့်သွင်းပြီးပါပြီ။' }
-                        : {
-                            type: 'error',
-                            message: res.error || 'နမူနာစာရင်း ထည့်သွင်းမှု မအောင်မြင်ပါ။',
-                          }
-                    );
+                    if (res.ok) {
+                      showToast('success', 'နမူနာစာရင်းများ ထည့်သွင်းပြီးပါပြီ။');
+                    } else {
+                      showToast('error', res.error || 'နမူနာစာရင်း ထည့်သွင်းမှု မအောင်မြင်ပါ။');
+                    }
                   } finally {
                     setBusy(false);
                   }
@@ -660,21 +636,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     disabled={busy}
                     onClick={async () => {
                       if (busy) return;
-                      setFeedback(null);
                       setBusy(true);
                       try {
                         const res = await onClearAllData();
                         if (res.ok) {
                           setConfirmClear(false);
-                          setFeedback({
-                            type: 'success',
-                            message: 'စာရင်းအားလုံးကို ရှင်းလင်းပြီးပါပြီ။',
-                          });
+                          showToast('success', 'စာရင်းအားလုံးကို ရှင်းလင်းပြီးပါပြီ။');
                         } else {
-                          setFeedback({
-                            type: 'error',
-                            message: res.error || 'စာရင်းအားလုံး ဖျက်သိမ်းမှု မအောင်မြင်ပါ။',
-                          });
+                          showToast('error', res.error || 'စာရင်းအားလုံး ဖျက်သိမ်းမှု မအောင်မြင်ပါ။');
                         }
                       } finally {
                         setBusy(false);

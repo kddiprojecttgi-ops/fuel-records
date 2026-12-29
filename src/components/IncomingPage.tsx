@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowDownCircle } from 'lucide-react';
 import type { FuelType, IncomingUnit, Transaction } from '../types/inventory.ts';
 import {
   MAX_QUANTITY,
@@ -7,6 +7,7 @@ import {
   getTodayDateString,
   getUnitLabel,
 } from '../utils/inventoryEngine.ts';
+import { useToast } from './Toast.tsx';
 
 interface IncomingPageProps {
   onAddTransaction: (
@@ -22,9 +23,7 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
   const [party, setParty] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
+  const { showToast } = useToast();
 
   const qty = Number(quantityStr);
   const isValidQty = Number.isInteger(qty) && qty > 0 && qty <= MAX_QUANTITY;
@@ -32,18 +31,17 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setFeedback(null);
 
     if (!date) {
-      setFeedback({ type: 'error', message: 'ရက်စွဲ ရွေးချယ်ပေးပါ။' });
+      showToast('error', 'ရက်စွဲ ရွေးချယ်ပေးပါ။');
       return;
     }
     if (!isValidQty) {
-      setFeedback({ type: 'error', message: 'အရေအတွက်သည် ၁ နှင့်အထက် ကိန်းပြည့်ဖြစ်ရပါမည်။' });
+      showToast('error', 'အရေအတွက်သည် ၁ နှင့်အထက် ကိန်းပြည့်ဖြစ်ရပါမည်။');
       return;
     }
     if (!party.trim()) {
-      setFeedback({ type: 'error', message: 'ပို့ဆောင်သူအမည် ထည့်သွင်းပေးပါ။' });
+      showToast('error', 'ပို့ဆောင်သူအမည် ထည့်သွင်းပေးပါ။');
       return;
     }
 
@@ -60,14 +58,14 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
       });
 
       if (res.ok) {
-        setFeedback({
-          type: 'success',
-          message: `${getFuelLabel(fuelType)} ${qty} ${getUnitLabel('incoming', unit)} ဆီအဝင်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`,
-        });
+        showToast(
+          'success',
+          `${getFuelLabel(fuelType)} ${qty} ${getUnitLabel('incoming', unit)} ဆီအဝင်စာရင်း သိမ်းဆည်းပြီးပါပြီ။`
+        );
         setQuantityStr('1');
         setNote('');
       } else {
-        setFeedback({ type: 'error', message: res.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။' });
+        showToast('error', res.error || 'သိမ်းဆည်းရာတွင် အမှားဖြစ်ပေါ်နေပါသည်။');
       }
     } finally {
       setSubmitting(false);
@@ -87,23 +85,6 @@ export const IncomingPage: React.FC<IncomingPageProps> = ({ onAddTransaction }) 
               <h2 className="text-lg font-bold text-slate-900">ဆီအဝင်စာရင်း သွင်းရန်</h2>
             </div>
           </div>
-
-          {feedback && (
-            <div
-              className={`mt-4 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm font-medium ${
-                feedback.type === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-red-200 bg-red-50 text-red-800'
-              }`}
-            >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              )}
-              <span>{feedback.message}</span>
-            </div>
-          )}
 
           <div className="mt-5 space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

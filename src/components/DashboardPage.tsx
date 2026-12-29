@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   ArrowDownCircle,
   ArrowLeftRight,
   ArrowUpCircle,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Package,
@@ -33,6 +31,7 @@ import {
   validateTransactionFields,
 } from '../utils/inventoryEngine.ts';
 import { BalanceCard } from './BalanceCard.tsx';
+import { useToast } from './Toast.tsx';
 
 interface DashboardPageProps {
   balances: AllBalances;
@@ -93,10 +92,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onDeleteTransaction,
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
-  const [tableFeedback, setTableFeedback] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
+  const { showToast } = useToast();
 
   // Edit modal state
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -106,12 +102,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [editQuantity, setEditQuantity] = useState('');
   const [editParty, setEditParty] = useState('');
   const [editNote, setEditNote] = useState('');
-  const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Delete modal state
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   const sortedTxs = useMemo(() => sortTransactionsNewestFirst(transactions), [transactions]);
@@ -130,10 +124,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       if (e.key !== 'Escape') return;
       if (editingTx && !savingEdit) {
         setEditingTx(null);
-        setEditError(null);
       } else if (deletingTx && !deletingBusy) {
         setDeletingTx(null);
-        setDeleteError(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -150,8 +142,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   );
 
   const openEditModal = (tx: Transaction) => {
-    setTableFeedback(null);
-    setEditError(null);
     setEditingTx(tx);
     setEditDate(tx.date);
     setEditFuelType(tx.fuelType);
@@ -164,13 +154,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const closeEditModal = () => {
     if (savingEdit) return;
     setEditingTx(null);
-    setEditError(null);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTx || savingEdit) return;
-    setEditError(null);
 
     const validated = validateTransactionFields({
       type: editingTx.type,
@@ -183,7 +171,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     });
 
     if (!validated.ok) {
-      setEditError(validated.error);
+      showToast('error', validated.error);
       return;
     }
 
@@ -196,10 +184,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       });
       if (res.ok) {
         setEditingTx(null);
-        setEditError(null);
-        setTableFeedback({ type: 'success', message: 'စာရင်းမှတ်တမ်း ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ။' });
+        showToast('success', 'စာရင်းမှတ်တမ်း ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ။');
       } else {
-        setEditError(res.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။');
+        showToast('error', res.error || 'ပြင်ဆင်မှု မအောင်မြင်ပါ။');
       }
     } finally {
       setSavingEdit(false);
@@ -207,29 +194,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   const openDeleteModal = (tx: Transaction) => {
-    setTableFeedback(null);
-    setDeleteError(null);
     setDeletingTx(tx);
   };
 
   const closeDeleteModal = () => {
     if (deletingBusy) return;
     setDeletingTx(null);
-    setDeleteError(null);
   };
 
   const handleConfirmDelete = async () => {
     if (!deletingTx || deletingBusy) return;
-    setDeleteError(null);
     setDeletingBusy(true);
     try {
       const res = await onDeleteTransaction(deletingTx.id);
       if (res.ok) {
         setDeletingTx(null);
-        setDeleteError(null);
-        setTableFeedback({ type: 'success', message: 'စာရင်းမှတ်တမ်းကို ဖျက်သိမ်းပြီးပါပြီ။' });
+        showToast('success', 'စာရင်းမှတ်တမ်းကို ဖျက်သိမ်းပြီးပါပြီ။');
       } else {
-        setDeleteError(res.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။');
+        showToast('error', res.error || 'ဖျက်သိမ်း၍ မရနိုင်ပါ။');
       }
     } finally {
       setDeletingBusy(false);
@@ -318,33 +300,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           )}
         </div>
-
-        {tableFeedback && (
-          <div
-            className={`mx-5 mt-4 flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-medium ${
-              tableFeedback.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-red-200 bg-red-50 text-red-800'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {tableFeedback.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 shrink-0" />
-              )}
-              <span>{tableFeedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setTableFeedback(null)}
-              aria-label="ပိတ်ရန်"
-              className="rounded p-0.5 hover:bg-black/5"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
 
         {sortedTxs.length === 0 ? (
           <div className="px-6 py-12 text-center">
@@ -535,12 +490,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
 
             <form onSubmit={handleSaveEdit} className="space-y-4 p-5">
-              {editError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{editError}</span>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
@@ -731,13 +680,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </div>
               )}
             </div>
-
-            {deleteError && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{deleteError}</span>
-              </div>
-            )}
 
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
