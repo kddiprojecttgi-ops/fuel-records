@@ -348,57 +348,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         )}
       </div>
 
-      {/* System Calculation Rules */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <button
-          type="button"
-          onClick={() => toggleSection('rules')}
-          aria-expanded={openSections.rules}
-          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-slate-50 sm:px-6"
-        >
-          <div className="min-w-0">
-            <h3 className="text-base font-bold text-slate-900">စနစ်တွက်ချက်မှု စည်းမျဉ်းများ</h3>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
-              ပီပါ ၁ လုံး = ပုံး {BARREL_TO_CAN} ပုံး · ဓာတ်ဆီ / ဒီဇယ် သီးခြားတွက်ချက်မှု
-            </p>
-          </div>
-          <ChevronDown
-            className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 ${
-              openSections.rules ? 'rotate-180 text-slate-700' : ''
-            }`}
-          />
-        </button>
-
-        {openSections.rules && (
-          <div className="border-t border-slate-100 px-5 py-5 sm:px-6">
-            <ul className="space-y-3 text-sm text-slate-700">
-              <li className="flex items-start justify-between border-b border-slate-100 pb-2.5">
-                <span className="text-slate-500">ပီပါနှင့် ပုံးအချိုး</span>
-                <span className="font-mono-num font-bold text-blue-700">
-                  ပီပါ ၁ လုံး = ပုံး {BARREL_TO_CAN} ပုံး
-                </span>
-              </li>
-              <li className="flex items-start justify-between border-b border-slate-100 pb-2.5">
-                <span className="text-slate-500">ဆီအမျိုးအစား</span>
-                <span className="font-semibold text-slate-900">ဓာတ်ဆီ · ဒီဇယ် (သီးခြားစီ)</span>
-              </li>
-              <li className="flex items-start justify-between border-b border-slate-100 pb-2.5">
-                <span className="text-slate-500">လီတာတွက်ချက်မှု</span>
-                <span className="font-semibold text-slate-900">မသုံးပါ (ပီပါ/ပုံးသာ)</span>
-              </li>
-              <li className="flex items-start justify-between border-b border-slate-100 pb-2.5">
-                <span className="text-slate-500">ပြောင်းထည့်မှု ဦးစားပေး</span>
-                <span className="font-semibold text-slate-900">ပီပါအဖွင့်ကို အရင်သုံး</span>
-              </li>
-              <li className="flex items-start justify-between">
-                <span className="text-slate-500">လက်ကျန်ကန့်သတ်ချက်</span>
-                <span className="font-semibold text-slate-900">အနှုတ်ဖြစ်ခွင့်မပြု</span>
-              </li>
-            </ul>
-          </div>
-        )}
-      </div>
-
       {/* Supabase SQL Setup & Configuration */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <button
