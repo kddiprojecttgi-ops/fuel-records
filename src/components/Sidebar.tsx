@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ArrowDownCircle,
   ArrowLeftRight,
@@ -15,7 +15,36 @@ interface SidebarProps {
   onNavigate: (page: PageId) => void;
   depotName: string;
   mobileOpen: boolean;
+  onOpenMobile: () => void;
   onCloseMobile: () => void;
+}
+
+const LG_BREAKPOINT_PX = 1024;
+const SWIPE_ACTIVATE_PX = 10;
+const VERTICAL_CANCEL_RATIO = 0.75;
+const OPEN_CLOSE_PROGRESS_THRESHOLD = 0.35;
+const VELOCITY_THRESHOLD_PX_MS = 0.35;
+const MIN_FLICK_DISTANCE_PX = 36;
+const DRAWER_TRANSITION_MS = 300;
+const IGNORED_TAGS_SELECTOR =
+  'input, textarea, select, pre, code, [contenteditable="true"], [role="dialog"], [aria-modal="true"]';
+
+function shouldIgnoreSwipeStart(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return true;
+  if (target.closest(IGNORED_TAGS_SELECTOR)) return true;
+
+  let node: Element | null = target;
+  while (node && node !== document.body) {
+    if (node.scrollWidth > node.clientWidth + 2) {
+      const overflowX = window.getComputedStyle(node).overflowX;
+      if (overflowX === 'auto' || overflowX === 'scroll') {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
 }
 
 const MENU_ITEMS: { id: PageId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -31,8 +60,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   depotName,
   mobileOpen,
+  onOpenMobile,
   onCloseMobile,
 }) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeSnapTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const mobileOpenRef = useRef(mobileOpen);
+  mobileOpenRef.current = mobileOpen;
+  const onOpenMobileRef = useRef(onOpenMobile);
+  onOpenMobileRef.current = onOpenMobile;
+  const onCloseMobileRef = useRef(onCloseMobile);
+  onCloseMobileRef.current = onCloseMobile;
+
   useEffect(() => {
     if (!mobileOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -41,6 +84,219 @@ export const Sidebar: React.FC<SidebarProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
+
+  useEffect(() => {
+    const clearInlineStyles = (keepVisibilityUntilDone = false) => {
+      const wrapper = wrapperRef.current;
+      const backdrop = backdropRef.current;
+      const drawer = drawerRef.current;
+      if (drawer) {
+        drawer.style.transition = '';
+        drawer.style.transform = '';
+      }
+      if (backdrop) {
+        backdrop.style.transition = '';
+        backdrop.style.opacity = '';
+      }
+      if (wrapper && !keepVisibilityUntilDone) {
+        wrapper.style.visibility = '';
+      }
+    };
+
+    const scheduleClearVisibility = () => {
+      if (closeSnapTimerRef.current !== null) {
+        window.clearTimeout(closeSnapTimerRef.current);
+      }
+      closeSnapTimerRef.current = window.setTimeout(() => {
+        closeSnapTimerRef.current = null;
+        if (wrapperRef.current) {
+          wrapperRef.current.style.visibility = '';
+        }
+      }, DRAWER_TRANSITION_MS);
+    };
+
+    let mode: 'idle' | 'pending' | 'dragging' | 'cancelled' = 'idle';
+    let startedOpen = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let lastX = 0;
+    let drawerWidth = 280;
+
+    const resetGesture = () => {
+      mode = 'idle';
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= LG_BREAKPOINT_PX) return;
+      if (e.touches.length !== 1) {
+        if (mode === 'dragging') finishDrag(false);
+        resetGesture();
+        return;
+      }
+
+      const isOpen = mobileOpenRef.current;
+      if (!isOpen && shouldIgnoreSwipeStart(e.target)) {
+        mode = 'cancelled';
+        return;
+      }
+
+      if (closeSnapTimerRef.current !== null) {
+        window.clearTimeout(closeSnapTimerRef.current);
+        closeSnapTimerRef.current = null;
+      }
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+
+      const touch = e.touches[0];
+      startedOpen = isOpen;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      lastX = touch.clientX;
+      startTime = performance.now();
+      drawerWidth = drawerRef.current?.offsetWidth || 280;
+      mode = 'pending';
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (mode === 'idle' || mode === 'cancelled') return;
+      if (e.touches.length !== 1) return;
+
+      const touch = e.touches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      lastX = touch.clientX;
+
+      if (mode === 'pending') {
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+        if (absX < SWIPE_ACTIVATE_PX && absY < SWIPE_ACTIVATE_PX) return;
+
+        // Yield immediately to vertical/diagonal page scrolling
+        if (absY >= absX * VERTICAL_CANCEL_RATIO) {
+          mode = 'cancelled';
+          return;
+        }
+
+        // Only open on left->right drag, only close on right->left drag
+        if (!startedOpen && dx <= 0) {
+          mode = 'cancelled';
+          return;
+        }
+        if (startedOpen && dx >= 0) {
+          mode = 'cancelled';
+          return;
+        }
+
+        mode = 'dragging';
+        const wrapper = wrapperRef.current;
+        const backdrop = backdropRef.current;
+        const drawer = drawerRef.current;
+        if (wrapper) wrapper.style.visibility = 'visible';
+        if (backdrop) backdrop.style.transition = 'none';
+        if (drawer) drawer.style.transition = 'none';
+      }
+
+      if (mode === 'dragging') {
+        if (e.cancelable) e.preventDefault();
+        const rawOffset = startedOpen ? dx : -drawerWidth + dx;
+        const clampedOffset = Math.max(-drawerWidth, Math.min(0, rawOffset));
+        const progress = (clampedOffset + drawerWidth) / drawerWidth;
+
+        if (drawerRef.current) {
+          drawerRef.current.style.transform = `translate3d(${clampedOffset}px, 0, 0)`;
+        }
+        if (backdropRef.current) {
+          backdropRef.current.style.opacity = String(Math.max(0, Math.min(1, progress)));
+        }
+      }
+    };
+
+    const finishDrag = (commitByDecision: boolean) => {
+      const dx = lastX - startX;
+      const elapsed = Math.max(1, performance.now() - startTime);
+      const velocityX = dx / elapsed;
+
+      let shouldOpen = startedOpen;
+      if (commitByDecision) {
+        const rawOffset = startedOpen ? dx : -drawerWidth + dx;
+        const clampedOffset = Math.max(-drawerWidth, Math.min(0, rawOffset));
+        const progress = (clampedOffset + drawerWidth) / drawerWidth;
+
+        if (!startedOpen) {
+          const isFastFlick =
+            velocityX > VELOCITY_THRESHOLD_PX_MS && dx >= MIN_FLICK_DISTANCE_PX;
+          shouldOpen = progress >= OPEN_CLOSE_PROGRESS_THRESHOLD || isFastFlick;
+        } else {
+          const isFastFlick =
+            velocityX < -VELOCITY_THRESHOLD_PX_MS && dx <= -MIN_FLICK_DISTANCE_PX;
+          shouldOpen = progress > 1 - OPEN_CLOSE_PROGRESS_THRESHOLD && !isFastFlick;
+        }
+      }
+
+      const drawer = drawerRef.current;
+      const backdrop = backdropRef.current;
+      if (drawer) drawer.style.transition = '';
+      if (backdrop) backdrop.style.transition = '';
+
+      if (shouldOpen !== startedOpen) {
+        if (shouldOpen) {
+          onOpenMobileRef.current();
+        } else {
+          onCloseMobileRef.current();
+        }
+        // Clear inline transform/opacity on the next frame so CSS transitions smoothly
+        // from the finger release position to the target open/closed state.
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = null;
+          clearInlineStyles(false);
+        });
+      } else {
+        // Snap back smoothly to the current state
+        if (drawer) void drawer.offsetWidth;
+        clearInlineStyles(!shouldOpen);
+        if (!shouldOpen) {
+          scheduleClearVisibility();
+        }
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (mode === 'dragging') {
+        finishDrag(true);
+      }
+      resetGesture();
+    };
+
+    const onTouchCancel = () => {
+      if (mode === 'dragging') {
+        finishDrag(false);
+      }
+      resetGesture();
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
+
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
+      if (closeSnapTimerRef.current !== null) {
+        window.clearTimeout(closeSnapTimerRef.current);
+        closeSnapTimerRef.current = null;
+      }
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
 
   const handleSelect = (id: PageId) => {
     onNavigate(id);
@@ -115,12 +371,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Mobile / Tablet Slide Drawer */}
       <div
+        ref={wrapperRef}
         className={`no-print fixed inset-0 z-50 flex transition-[visibility] duration-300 lg:hidden ${
           mobileOpen ? 'visible pointer-events-auto' : 'invisible pointer-events-none'
         }`}
         aria-hidden={!mobileOpen}
       >
         <div
+          ref={backdropRef}
           className={`fixed inset-0 bg-slate-950/40 transition-opacity duration-300 ease-out ${
             mobileOpen ? 'opacity-100' : 'opacity-0'
           }`}
@@ -128,7 +386,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           aria-hidden="true"
         />
         <aside
-          className={`relative z-10 h-full w-[280px] max-w-[85vw] border-r border-slate-200 bg-slate-50 shadow-xl transition-transform duration-300 ease-out will-change-transform ${
+          ref={drawerRef}
+          className={`relative z-10 h-full w-[280px] max-w-[85vw] touch-pan-y border-r border-slate-200 bg-slate-50 shadow-xl transition-transform duration-300 ease-out will-change-transform ${
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >

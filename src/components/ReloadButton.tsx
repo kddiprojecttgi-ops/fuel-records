@@ -68,7 +68,12 @@ export const ReloadButton: React.FC<ReloadButtonProps> = ({ onReload }) => {
       </button>
 
       {reloadState.active && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[1px]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ပြန်လည်စတင်နေပါသည်"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[1px]"
+        >
           <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">

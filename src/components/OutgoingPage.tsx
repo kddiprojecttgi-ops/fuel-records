@@ -95,16 +95,7 @@ export const OutgoingPage: React.FC<OutgoingPageProps> = ({ balances, onAddTrans
       onSubmit={handleSubmit}
       className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
     >
-          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-700">
-              <ArrowUpCircle className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">ဆီအထွက်စာရင်း သွင်းရန်</h2>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-5">
+      <div className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <label

@@ -67,16 +67,7 @@ export const TransferPage: React.FC<TransferPageProps> = ({ balances, onAddTrans
       onSubmit={handleSubmit}
       className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
     >
-          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
-              <ArrowLeftRight className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">ပီပါမှ ပုံးသို့ ပြောင်းထည့်ခြင်း</h2>
-            </div>
-          </div>
-
-          <div className="mt-5 space-y-5">
+      <div className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <label

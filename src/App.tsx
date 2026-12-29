@@ -1,5 +1,17 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Database, Menu, RefreshCw, WifiOff } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDownCircle,
+  ArrowLeftRight,
+  ArrowUpCircle,
+  CheckCircle2,
+  Database,
+  LayoutDashboard,
+  Menu,
+  RefreshCw,
+  Settings,
+  WifiOff,
+} from 'lucide-react';
 import type { AppSettings, InventoryState, PageId, Transaction } from './types/inventory.ts';
 import { useOnlineStatus } from './hooks/usePWAInstall.ts';
 import {
@@ -31,12 +43,39 @@ const SettingsPage = lazy(() =>
   import('./components/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage }))
 );
 
-const PAGE_TITLES: Record<PageId, string> = {
-  dashboard: 'ပင်မစာမျက်နှာ',
-  incoming: 'ဆီအဝင်စာရင်း',
-  outgoing: 'ဆီအထွက်စာရင်း',
-  transfer: 'ပီပါမှ ပုံးပြောင်းထည့်ခြင်း',
-  settings: 'သတ်မှတ်ချက်များ',
+const PAGE_META: Record<
+  PageId,
+  {
+    title: string;
+    icon: React.ComponentType<{ className?: string }>;
+    iconClass: string;
+  }
+> = {
+  dashboard: {
+    title: 'ပင်မစာမျက်နှာ',
+    icon: LayoutDashboard,
+    iconClass: 'bg-blue-50 text-blue-700',
+  },
+  incoming: {
+    title: 'ဆီအဝင်စာရင်း',
+    icon: ArrowDownCircle,
+    iconClass: 'bg-emerald-50 text-emerald-700',
+  },
+  outgoing: {
+    title: 'ဆီအထွက်စာရင်း',
+    icon: ArrowUpCircle,
+    iconClass: 'bg-red-50 text-red-700',
+  },
+  transfer: {
+    title: 'ပီပါမှ ပုံးပြောင်းထည့်ခြင်း',
+    icon: ArrowLeftRight,
+    iconClass: 'bg-blue-50 text-blue-700',
+  },
+  settings: {
+    title: 'သတ်မှတ်ချက်များ',
+    icon: Settings,
+    iconClass: 'bg-slate-100 text-slate-700',
+  },
 };
 
 interface CloudStatus {
@@ -359,6 +398,7 @@ export default function App() {
         onNavigate={setActivePage}
         depotName={state.settings.depotName}
         mobileOpen={mobileMenuOpen}
+        onOpenMobile={() => setMobileMenuOpen(true)}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
@@ -375,9 +415,22 @@ export default function App() {
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold text-slate-900 sm:text-xl">
-                {PAGE_TITLES[activePage]}
-              </h1>
+              {(() => {
+                const { title, icon: HeaderIcon, iconClass } = PAGE_META[activePage];
+                return (
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconClass}`}
+                      aria-hidden="true"
+                    >
+                      <HeaderIcon className="h-5 w-5" />
+                    </div>
+                    <h1 className="truncate text-lg font-bold text-slate-900 sm:text-xl">
+                      {title}
+                    </h1>
+                  </div>
+                );
+              })()}
               {activePage === 'dashboard' && (
                 <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                   {cloud.loading ? (
